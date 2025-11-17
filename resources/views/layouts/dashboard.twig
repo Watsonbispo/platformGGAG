@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Cold Blood System{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+    <style>
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+    <nav class="bg-gray-800 border-b border-gray-700">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center gap-3" x-data="{ showEmblemView: false }">
+                    {% if guild.emblem_path %}
+                    <img 
+                        src="{{ guild.emblem_path }}" 
+                        alt="Brasão" 
+                        class="w-10 h-10 object-contain cursor-pointer hover:opacity-80 transition-opacity"
+                        @click="showEmblemView = true"
+                    >
+                    <div x-show="showEmblemView" x-cloak class="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4" @click.self="showEmblemView = false" @keydown.escape.window="showEmblemView = false">
+                        <div class="bg-gray-800 rounded-lg border border-gray-700 p-6 max-w-3xl w-full text-white">
+                            <div class="flex justify-between items-start mb-4">
+                                <h3 class="text-2xl font-bold">Brasão da Guilda</h3>
+                                <button 
+                                    type="button"
+                                    @click="showEmblemView = false"
+                                    class="text-gray-400 hover:text-white transition-colors"
+                                >
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="text-center space-y-4">
+                                <div class="flex justify-center">
+                                    <img src="{{ guild.emblem_path }}" alt="Brasão da Guilda" class="max-w-full max-h-96 object-contain rounded-lg border-2 border-gray-600">
+                                </div>
+                                <div class="bg-gray-900/50 border border-gray-700 rounded-lg p-4">
+                                    <p class="text-gray-300 italic text-lg">
+                                        "É uma honra utilizar esse brasão no peito. Só os verdadeiros players da elite conhecem."
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                    <a href="/{{ guild.slug }}/{% if user and user.role == 'admin' %}admin{% else %}dashboard{% endif %}" class="text-xl font-bold">
+                        {{ guild.name }}
+                    </a>
+                </div>
+                <div class="flex items-center space-x-4">
+                    {% if user and user.role == 'admin' %}
+                    <a href="/{{ guild.slug }}/admin" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-700 bg-gray-700">
+                        Painel Admin
+                    </a>
+                    {% endif %}
+                    <a href="/{{ guild.slug }}/dashboard" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-700">
+                        Página da Guilda
+                    </a>
+                    <a href="/{{ guild.slug }}/{% if user and user.role == 'admin' %}admin{% else %}dashboard{% endif %}/notifications" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-700 relative">
+                        Notificações
+                        {% if unreadNotifications is defined and unreadNotifications > 0 %}
+                        <span class="absolute -top-1 -right-1 bg-red-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">{{ unreadNotifications }}</span>
+                        {% endif %}
+                    </a>
+                    <a href="/{{ guild.slug }}/profile/edit" class="flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-700">
+                        {% if user and user.avatar_path %}
+                        <img src="{{ user.avatar_path }}" alt="{{ user.username }}" class="w-8 h-8 rounded-full object-cover border border-gray-600">
+                        {% else %}
+                        <div class="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center border border-gray-600">
+                            <span class="text-xs text-gray-400">{% if user and user.username %}{{ user.username|slice(0, 1)|upper }}{% else %}U{% endif %}</span>
+                        </div>
+                        {% endif %}
+                        <span>{% if user and user.username %}{{ user.username }}{% elseif username %}{{ username }}{% endif %}</span>
+                    </a>
+                    <form action="/{{ guild.slug }}/logout" method="POST" class="inline">
+                        <button type="submit" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-700">
+                            Sair
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+        <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>
+

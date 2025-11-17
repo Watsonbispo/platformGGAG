@@ -1,0 +1,359 @@
+{% extends "layouts/dashboard.twig" %}
+
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header -->
+    <div class="flex items-center gap-4" x-data="{ showEmblemView: false }">
+        {% if guild.emblem_path %}
+        <img 
+            src="{{ guild.emblem_path }}" 
+            alt="Brasão" 
+            class="w-16 h-16 object-contain cursor-pointer hover:opacity-80 transition-opacity"
+            @click="showEmblemView = true"
+        >
+        <div x-show="showEmblemView" x-cloak class="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4" @click.self="showEmblemView = false" @keydown.escape.window="showEmblemView = false">
+            <div class="bg-gray-800 rounded-lg border border-gray-700 p-6 max-w-3xl w-full text-white">
+                <div class="flex justify-between items-start mb-4">
+                    <h3 class="text-2xl font-bold">Brasão da Guilda</h3>
+                    <button 
+                        type="button"
+                        @click="showEmblemView = false"
+                        class="text-gray-400 hover:text-white transition-colors"
+                    >
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+                <div class="text-center space-y-4">
+                    <div class="flex justify-center">
+                        <img src="{{ guild.emblem_path }}" alt="Brasão da Guilda" class="max-w-full max-h-96 object-contain rounded-lg border-2 border-gray-600">
+                    </div>
+                    <div class="bg-gray-900/50 border border-gray-700 rounded-lg p-4">
+                        <p class="text-gray-300 italic text-lg">
+                            "É uma honra utilizar esse brasão no peito. Só os verdadeiros players da elite conhecem."
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        <div>
+            <h1 class="text-3xl font-bold">{{ guild.name }}</h1>
+            <p class="text-gray-400 mt-1">Bem-vindo, {{ user.username }}!</p>
+        </div>
+    </div>
+
+    {% if profile_updated is defined and profile_updated %}
+    <div class="bg-green-900/50 border border-green-700 text-green-200 px-4 py-3 rounded-lg">
+        Perfil atualizado com sucesso!
+    </div>
+    {% endif %}
+
+    <!-- Card de Perfil Destacado -->
+    <div class="bg-gradient-to-br from-gray-800 via-gray-800 to-gray-900 rounded-xl border-2 border-gray-700 overflow-hidden shadow-2xl">
+        <div class="relative">
+            <!-- Banner de fundo -->
+            <div class="h-32 bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 opacity-20"></div>
+            
+            <!-- Conteúdo do perfil -->
+            <div class="relative -mt-16 px-6 pb-6">
+                <div class="flex flex-col md:flex-row gap-6 items-start md:items-end">
+                    <!-- Avatar -->
+                    <div class="relative">
+                        {% if user.avatar_path %}
+                        <img src="{{ user.avatar_path }}" alt="{{ user.username }}" class="w-32 h-32 rounded-full object-cover border-4 border-gray-800 shadow-xl ring-4 ring-gray-700">
+                        {% else %}
+                        <div class="w-32 h-32 rounded-full bg-gradient-to-br from-gray-700 to-gray-800 flex items-center justify-center border-4 border-gray-800 shadow-xl ring-4 ring-gray-700">
+                            <span class="text-5xl font-bold text-gray-300">{{ user.username|slice(0, 1)|upper }}</span>
+                        </div>
+                        {% endif %}
+                        {% if user.rank_name %}
+                        <div class="absolute -bottom-2 left-1/2 transform -translate-x-1/2 px-3 py-1 rounded-full text-xs font-bold shadow-lg" style="background-color: {{ user.rank_color }}; color: white;">
+                            {{ user.rank_name }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Informações do usuário -->
+                    <div class="flex-1">
+                        <div class="flex items-center gap-3 mb-2">
+                            <h2 class="text-3xl font-bold text-white">{{ user.username }}</h2>
+                            {% if user.role == 'admin' %}
+                            <span class="px-3 py-1 bg-red-600 text-white text-xs font-bold rounded-full">ADMIN</span>
+                            {% endif %}
+                        </div>
+                        {% if user.status_message %}
+                        <p class="text-gray-300 italic mb-4">"{{ user.status_message }}"</p>
+                        {% endif %}
+                        
+                        <div class="flex flex-wrap gap-4">
+                            <!-- Classe -->
+                            <div class="flex items-center gap-2">
+                                <span class="text-gray-400 text-sm">Classe:</span>
+                                {% if user.class %}
+                                <span class="px-3 py-1 rounded-lg text-sm font-bold
+                                    {% if user.class == 'rusher' %}bg-red-900/50 text-red-300 border border-red-700
+                                    {% elseif user.class == 'support' %}bg-blue-900/50 text-blue-300 border border-blue-700
+                                    {% elseif user.class == 'grenadier' %}bg-green-900/50 text-green-300 border border-green-700
+                                    {% elseif user.class == 'capitao' %}bg-yellow-900/50 text-yellow-300 border border-yellow-700
+                                    {% else %}bg-gray-700 text-gray-200{% endif %}">
+                                    {% if user.class == 'rusher' %}⚔️ Rusher
+                                    {% elseif user.class == 'support' %}🛡️ Support
+                                    {% elseif user.class == 'grenadier' %}💣 Grenadier
+                                    {% elseif user.class == 'capitao' %}👑 Capitão
+                                    {% else %}{{ user.class }}{% endif %}
+                                </span>
+                                {% else %}
+                                <span class="text-gray-500 text-sm">Não definida</span>
+                                {% endif %}
+                            </div>
+                            
+                            <!-- Line -->
+                            {% if user.line_name %}
+                            <div class="flex items-center gap-2">
+                                <span class="text-gray-400 text-sm">Line:</span>
+                                <div class="flex items-center gap-2 px-3 py-1 rounded-lg bg-gray-700/50 border border-gray-600">
+                                    {% if user.line_logo %}
+                                    <img src="{{ user.line_logo }}" alt="{{ user.line_name }}" class="w-5 h-5 object-contain">
+                                    {% endif %}
+                                    <span class="text-sm font-semibold" style="color: {{ user.line_color ?? '#3B82F6' }};">{{ user.line_name }}</span>
+                                </div>
+                            </div>
+                            {% endif %}
+                            
+                            <!-- Pontos -->
+                            <div class="flex items-center gap-2">
+                                <span class="text-gray-400 text-sm">Pontos:</span>
+                                <span class="px-3 py-1 rounded-lg bg-yellow-900/30 text-yellow-300 border border-yellow-700 text-sm font-bold">
+                                    {{ user.points|number_format(0, ',', '.') }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Botão de editar -->
+                    <a href="/{{ guild.slug }}/profile/edit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition-colors shadow-lg">
+                        Editar Perfil
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cards de Informação Rápida -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <a href="/{{ guild.slug }}/dashboard/notifications" class="bg-gradient-to-br from-gray-800 to-gray-900 rounded-lg p-6 border border-gray-700 hover:border-blue-500 transition-all shadow-lg hover:shadow-xl group">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-400 text-sm mb-1">Notificações</p>
+                    <p class="text-3xl font-bold text-white group-hover:text-blue-400 transition-colors">{{ unreadNotifications }}</p>
+                </div>
+                <div class="w-12 h-12 rounded-full bg-blue-600/20 flex items-center justify-center group-hover:bg-blue-600/30 transition-colors">
+                    <svg class="w-6 h-6 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path>
+                    </svg>
+                </div>
+            </div>
+        </a>
+        <div class="bg-gradient-to-br from-gray-800 to-gray-900 rounded-lg p-6 border border-gray-700 shadow-lg">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-400 text-sm mb-1">Membro desde</p>
+                    <p class="text-lg font-semibold text-white">{{ user.created_at|date('d/m/Y') }}</p>
+                </div>
+                <div class="w-12 h-12 rounded-full bg-green-600/20 flex items-center justify-center">
+                    <svg class="w-6 h-6 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                    </svg>
+                </div>
+            </div>
+        </div>
+        <div class="bg-gradient-to-br from-gray-800 to-gray-900 rounded-lg p-6 border border-gray-700 shadow-lg">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-400 text-sm mb-1">Status</p>
+                    <p class="text-lg font-semibold text-green-400">Ativo</p>
+                </div>
+                <div class="w-12 h-12 rounded-full bg-green-600/20 flex items-center justify-center">
+                    <div class="w-3 h-3 rounded-full bg-green-400"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quadro de Avisos -->
+    <div class="bg-gray-800 rounded-lg border border-gray-700">
+        <div class="p-6 border-b border-gray-700">
+            <h2 class="text-xl font-bold">Quadro de Avisos</h2>
+        </div>
+        <div class="p-6">
+            {% if announcements|length > 0 %}
+            <div class="space-y-4">
+                {% for announcement in announcements %}
+                <div class="border-l-4 pl-4 py-3 {% if announcement.is_pinned %}border-yellow-500 bg-yellow-900/10{% else %}border-gray-600{% endif %} rounded-r-lg">
+                    <div class="flex items-start justify-between">
+                        <div class="flex-1">
+                            <div class="flex items-center gap-2 mb-2">
+                                <h3 class="font-semibold text-lg">{{ announcement.title }}</h3>
+                                {% if announcement.is_pinned %}
+                                <span class="px-2 py-1 bg-yellow-600 text-yellow-100 text-xs rounded">Fixado</span>
+                                {% endif %}
+                            </div>
+                            <div class="text-gray-300 whitespace-pre-wrap">{{ announcement.content }}</div>
+                            <p class="text-gray-500 text-xs mt-3">Por {{ announcement.created_by_name }} em {{ announcement.publish_at|date('d/m/Y H:i') }}</p>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-gray-400 text-center py-8">Nenhum aviso disponível</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Camps Internos -->
+    {% if camps|length > 0 %}
+    <div class="bg-gray-800 rounded-lg border border-gray-700">
+        <div class="p-6 border-b border-gray-700">
+            <h2 class="text-xl font-bold">Camps Internos</h2>
+        </div>
+        <div class="p-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {% for camp in camps %}
+                <div class="border border-gray-700 rounded-lg p-4 hover:border-blue-500 transition-colors">
+                    <div class="flex items-start justify-between mb-2">
+                        <h3 class="font-semibold text-lg">{{ camp.title }}</h3>
+                        <span class="px-2 py-1 bg-blue-600 text-white text-xs rounded">
+                            {% if camp.type == 'camp_4v4' %}4v4{% else %}BR{% endif %}
+                        </span>
+                    </div>
+                    {% if camp.description %}
+                    <p class="text-gray-400 text-sm mb-3">{{ camp.description }}</p>
+                    {% endif %}
+                    <div class="space-y-1 text-sm">
+                        <p class="text-gray-300"><span class="text-gray-500">Data:</span> {{ camp.event_date|date('d/m/Y H:i') }}</p>
+                        {% if camp.map %}
+                        <p class="text-gray-300"><span class="text-gray-500">Mapa:</span> {{ camp.map }}</p>
+                        {% endif %}
+                        {% if camp.max_participants > 0 %}
+                        <p class="text-gray-300"><span class="text-gray-500">Vagas:</span> {{ camp.max_participants }}</p>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Eventos -->
+    <div class="bg-gray-800 rounded-lg border border-gray-700">
+        <div class="p-6 border-b border-gray-700">
+            <h2 class="text-xl font-bold">Próximos Eventos</h2>
+        </div>
+        <div class="p-6">
+            {% if events|length > 0 %}
+            <div class="space-y-4">
+                {% for event in events %}
+                <div class="border border-gray-700 rounded-lg p-4 hover:border-gray-600 transition-colors">
+                    <div class="flex items-start justify-between mb-2">
+                        <h3 class="font-semibold text-lg">{{ event.title }}</h3>
+                        <span class="px-2 py-1 bg-green-600 text-white text-xs rounded">
+                            {{ event.type|replace({'_': ' '})|title }}
+                        </span>
+                    </div>
+                    {% if event.description %}
+                    <p class="text-gray-400 text-sm mb-3">{{ event.description }}</p>
+                    {% endif %}
+                    <div class="space-y-1 text-sm">
+                        <p class="text-gray-300"><span class="text-gray-500">Data:</span> {{ event.event_date|date('d/m/Y H:i') }}</p>
+                        {% if event.map %}
+                        <p class="text-gray-300"><span class="text-gray-500">Mapa:</span> {{ event.map }}</p>
+                        {% endif %}
+                        {% if event.format %}
+                        <p class="text-gray-300"><span class="text-gray-500">Formato:</span> {{ event.format }}</p>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-gray-400 text-center py-8">Nenhum evento agendado</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Integrantes da Guilda -->
+    <div class="bg-gray-800 rounded-lg border border-gray-700">
+        <div class="p-6 border-b border-gray-700">
+            <h2 class="text-xl font-bold">Integrantes da Guilda</h2>
+            <p class="text-gray-400 text-sm mt-1">Total: {{ members|length }} membros ativos</p>
+        </div>
+        <div class="p-6">
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead>
+                        <tr class="border-b border-gray-700">
+                            <th class="text-left py-3 px-4">#</th>
+                            <th class="text-left py-3 px-4">Usuário</th>
+                            <th class="text-left py-3 px-4">Nick no Jogo</th>
+                            <th class="text-left py-3 px-4">Classe</th>
+                            <th class="text-right py-3 px-4">Pontos</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for member in members %}
+                        <tr class="border-b border-gray-700/50 hover:bg-gray-700/30 transition-colors cursor-pointer" onclick="window.location.href='/{{ guild.slug }}/profile/{{ member.id }}'">
+                            <td class="py-3 px-4 text-gray-400">{{ loop.index }}</td>
+                            <td class="py-3 px-4">
+                                <div class="flex items-center gap-3">
+                                    {% if member.avatar_path %}
+                                    <img src="{{ member.avatar_path }}" alt="{{ member.username }}" class="w-10 h-10 rounded-full object-cover border border-gray-600">
+                                    {% else %}
+                                    <div class="w-10 h-10 rounded-full bg-gray-700 flex items-center justify-center border border-gray-600">
+                                        <span class="text-sm text-gray-400">{{ member.username|slice(0, 1)|upper }}</span>
+                                    </div>
+                                    {% endif %}
+                                    <div>
+                                        <div class="font-medium">{{ member.username }}</div>
+                                        {% if member.status_message %}
+                                        <div class="text-xs text-gray-400">{{ member.status_message }}</div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="py-3 px-4 font-medium">{{ member.game_nick }}</td>
+                            <td class="py-3 px-4">
+                                {% if member.class %}
+                                <span class="px-2 py-1 rounded text-sm font-semibold
+                                    {% if member.class == 'rusher' %}bg-red-900 text-red-200
+                                    {% elseif member.class == 'support' %}bg-blue-900 text-blue-200
+                                    {% elseif member.class == 'grenadier' %}bg-green-900 text-green-200
+                                    {% elseif member.class == 'capitao' %}bg-yellow-900 text-yellow-200
+                                    {% else %}bg-gray-700 text-gray-200{% endif %}">
+                                    {% if member.class == 'rusher' %}Rusher
+                                    {% elseif member.class == 'support' %}Support
+                                    {% elseif member.class == 'grenadier' %}Grenadier
+                                    {% elseif member.class == 'capitao' %}Capitão
+                                    {% else %}{{ member.class }}{% endif %}
+                                </span>
+                                {% else %}
+                                <span class="text-gray-500 text-sm">Não definida</span>
+                                {% endif %}
+                            </td>
+                            <td class="py-3 px-4 text-right font-semibold">{{ member.points|number_format(0, ',', '.') }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

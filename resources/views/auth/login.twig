@@ -1,0 +1,117 @@
+{% extends "layouts/base.twig" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block body %}
+<div class="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 px-4">
+    <div class="w-full max-w-md">
+        <div class="text-center mb-8">
+            <div class="flex items-center justify-center gap-3 mb-2" x-data="{ showEmblemView: false }">
+                {% if guild.emblem_path %}
+                <img 
+                    src="{{ guild.emblem_path }}" 
+                    alt="Brasão" 
+                    class="w-12 h-12 object-contain cursor-pointer hover:opacity-80 transition-opacity"
+                    @click="showEmblemView = true"
+                >
+                <div x-show="showEmblemView" x-cloak class="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4" @click.self="showEmblemView = false" @keydown.escape.window="showEmblemView = false">
+                    <div class="bg-gray-800 rounded-lg border border-gray-700 p-6 max-w-3xl w-full text-white">
+                        <div class="flex justify-between items-start mb-4">
+                            <h3 class="text-2xl font-bold">Brasão da Guilda</h3>
+                            <button 
+                                type="button"
+                                @click="showEmblemView = false"
+                                class="text-gray-400 hover:text-white transition-colors"
+                            >
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="text-center space-y-4">
+                            <div class="flex justify-center">
+                                <img src="{{ guild.emblem_path }}" alt="Brasão da Guilda" class="max-w-full max-h-96 object-contain rounded-lg border-2 border-gray-600">
+                            </div>
+                            <div class="bg-gray-900/50 border border-gray-700 rounded-lg p-4">
+                                <p class="text-gray-300 italic text-lg">
+                                    "É uma honra utilizar esse brasão no peito. Só os verdadeiros players da elite conhecem."
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+                <h1 class="text-3xl font-bold">{{ guild.name }}</h1>
+            </div>
+            <p class="text-gray-400">{% if isAdmin %}Acesso Administrativo{% else %}Faça login para continuar{% endif %}</p>
+        </div>
+
+        <div class="bg-gray-800 rounded-lg shadow-xl p-8 border {% if isAdmin %}border-red-700/50{% else %}border-gray-700{% endif %}">
+            {% if isAdmin %}
+            <div class="mb-4 text-center">
+                <div class="inline-block bg-red-900/30 border border-red-700 text-red-300 px-3 py-1 rounded-full text-xs font-semibold">
+                    Acesso Administrativo
+                </div>
+            </div>
+            {% endif %}
+
+            <form action="/{{ guildSlug }}/login" method="POST" class="space-y-4">
+                <input type="hidden" name="access_type" value="{{ accessType }}">
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-2">
+                        Nome de Usuário
+                    </label>
+                    <input 
+                        type="text" 
+                        name="username" 
+                        required
+                        autofocus
+                        placeholder="Digite seu nome de usuário"
+                        class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 {% if isAdmin %}focus:ring-red-500{% else %}focus:ring-blue-500{% endif %} text-white placeholder-gray-400"
+                    >
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-2">
+                        Senha
+                    </label>
+                    <input 
+                        type="password" 
+                        name="password" 
+                        required
+                        placeholder="Digite sua senha"
+                        class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 {% if isAdmin %}focus:ring-red-500{% else %}focus:ring-blue-500{% endif %} text-white placeholder-gray-400"
+                    >
+                </div>
+                
+                {% if error %}
+                <div class="bg-red-900/50 border border-red-700 text-red-200 px-4 py-3 rounded-lg text-sm">
+                    {{ error }}
+                </div>
+                {% endif %}
+
+                {% if banned %}
+                <div class="bg-red-900/50 border border-red-700 text-red-200 px-4 py-3 rounded-lg text-sm">
+                    <p class="font-semibold mb-2">⚠️ Você foi banido desta guilda</p>
+                    <p class="text-sm mt-2"><strong>Motivo:</strong> {{ ban_reason }}</p>
+                </div>
+                {% endif %}
+
+                <button 
+                    type="submit"
+                    class="w-full {% if isAdmin %}bg-red-600 hover:bg-red-700{% else %}bg-blue-600 hover:bg-blue-700{% endif %} text-white font-semibold py-3 px-4 rounded-lg transition-colors"
+                >
+                    {% if isAdmin %}Entrar como Administrador{% else %}Entrar{% endif %}
+                </button>
+            </form>
+
+            <div class="mt-6 text-center">
+                <a href="/access" class="text-gray-400 hover:text-gray-300 text-sm">
+                    ← Voltar para busca de guilda
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

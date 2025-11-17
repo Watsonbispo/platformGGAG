@@ -1,0 +1,84 @@
+{% extends "layouts/dashboard.twig" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto">
+    <div class="mb-6">
+        <h1 class="text-3xl font-bold">Notificações</h1>
+        <p class="text-gray-400 mt-1">Todas as suas notificações</p>
+    </div>
+
+    {% if error == 'delete_failed' %}
+    <div class="mb-4 bg-red-900/50 border border-red-700 rounded-lg p-4">
+        <p class="text-red-200">Erro ao excluir notificação. Tente novamente.</p>
+    </div>
+    {% endif %}
+
+    {% if notifications|length == 0 %}
+    <div class="bg-gray-800 rounded-lg border border-gray-700 p-12 text-center">
+        <p class="text-gray-400 text-lg">Nenhuma notificação</p>
+        <p class="text-gray-500 text-sm mt-2">Você não possui notificações no momento</p>
+    </div>
+    {% else %}
+    <div class="space-y-4">
+        {% for notification in notifications %}
+        <div class="bg-gray-800 rounded-lg border border-gray-700 p-6 {% if not notification.is_read %}border-l-4 border-l-blue-500{% endif %}" 
+             x-data="{ isRead: {{ notification.is_read ? "true" : "false" }} }">
+            <div class="flex items-start justify-between">
+                <div class="flex-1">
+                    <div class="flex items-center gap-3 mb-2">
+                        <span class="px-2 py-1 rounded text-xs font-semibold
+                            {% if notification.type == "success" %}bg-green-900 text-green-200
+                            {% elseif notification.type == "error" %}bg-red-900 text-red-200
+                            {% elseif notification.type == "warning" %}bg-yellow-900 text-yellow-200
+                            {% elseif notification.type == "event" %}bg-purple-900 text-purple-200
+                            {% else %}bg-blue-900 text-blue-200{% endif %}">
+                            {% if notification.type == "success" %}Sucesso
+                            {% elseif notification.type == "error" %}Erro
+                            {% elseif notification.type == "warning" %}Aviso
+                            {% elseif notification.type == "event" %}Evento
+                            {% else %}Info{% endif %}
+                        </span>
+                        {% if not notification.is_read %}
+                        <span class="px-2 py-1 bg-blue-600 text-white text-xs rounded-full">Nova</span>
+                        {% endif %}
+                        <span class="text-gray-500 text-sm">{{ notification.created_at|date("d/m/Y H:i") }}</span>
+                    </div>
+                    <h3 class="text-lg font-semibold mb-2">{{ notification.title }}</h3>
+                    <p class="text-gray-300 mb-4">{{ notification.message }}</p>
+                    <div class="flex gap-3 items-center">
+                        {% if notification.action_url %}
+                        <a href="{{ notification.action_url }}" class="text-blue-400 hover:text-blue-300 text-sm font-medium">
+                            Ver detalhes →
+                        </a>
+                        {% endif %}
+                        {% if not notification.is_read %}
+                        <form action="/{{ guild.slug }}/dashboard/notifications/read" method="POST" class="inline" x-show="!isRead">
+                            <input type="hidden" name="notification_id" value="{{ notification.id }}">
+                            <input type="hidden" name="redirect_url" value="/{{ guild.slug }}/dashboard/notifications">
+                            <button type="submit" class="text-gray-400 hover:text-gray-300 text-sm">
+                                Marcar como lida
+                            </button>
+                        </form>
+                        {% endif %}
+                        <form action="/{{ guild.slug }}/dashboard/notifications/delete" method="POST" class="inline">
+                            <input type="hidden" name="notification_id" value="{{ notification.id }}">
+                            <input type="hidden" name="redirect_url" value="/{{ guild.slug }}/dashboard/notifications">
+                            <button 
+                                type="submit" 
+                                class="text-red-400 hover:text-red-300 text-sm"
+                                onclick="return confirm('Tem certeza que deseja excluir esta notificação?')"
+                            >
+                                Excluir
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

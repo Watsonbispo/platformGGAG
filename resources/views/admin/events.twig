@@ -1,0 +1,115 @@
+{% extends "layouts/dashboard.twig" %}
+
+{% set user = {'role': 'admin', 'username': username} %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto">
+    <div class="mb-6 flex justify-between items-center">
+        <div>
+            <h1 class="text-3xl font-bold">Gerenciar Eventos</h1>
+            <p class="text-gray-400 mt-1">Crie e gerencie os eventos da guilda</p>
+        </div>
+        <a href="/{{ guild.slug }}/admin/eventos/create" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors">
+            + Novo Evento
+        </a>
+    </div>
+
+    {% if success %}
+    <div class="mb-4 bg-green-900/50 border border-green-700 rounded-lg p-4">
+        <p class="text-green-200">✅ {{ success }}</p>
+    </div>
+    {% endif %}
+
+    {% if error %}
+    <div class="mb-4 bg-red-900/50 border border-red-700 rounded-lg p-4">
+        <p class="text-red-200">❌ {{ error }}</p>
+    </div>
+    {% endif %}
+
+    {% if events|length == 0 %}
+    <div class="bg-gray-800 rounded-lg border border-gray-700 p-12 text-center">
+        <p class="text-gray-400 text-lg">Nenhum evento criado</p>
+        <p class="text-gray-500 text-sm mt-2">Crie o primeiro evento para a guilda</p>
+        <a href="/{{ guild.slug }}/admin/eventos/create" class="inline-block mt-4 bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors">
+            Criar Primeiro Evento
+        </a>
+    </div>
+    {% else %}
+    <div class="space-y-4">
+        {% for event in events %}
+        <div class="bg-gray-800 rounded-lg border border-gray-700 p-6">
+            <div class="flex items-start justify-between mb-4">
+                <div class="flex-1">
+                    <div class="flex items-center gap-3 mb-2">
+                        <h3 class="text-xl font-semibold">{{ event.title }}</h3>
+                        <span class="px-2 py-1 rounded text-xs font-semibold
+                            {% if event.type == 'camp_4v4' %}bg-blue-900 text-blue-200
+                            {% elseif event.type == 'camp_battle_royale' %}bg-purple-900 text-purple-200
+                            {% elseif event.type == 'treino' %}bg-green-900 text-green-200
+                            {% elseif event.type == 'torneio' %}bg-yellow-900 text-yellow-200
+                            {% elseif event.type == 'guerra' %}bg-red-900 text-red-200
+                            {% else %}bg-gray-700 text-gray-200{% endif %}">
+                            {{ event.type|replace({'_': ' '})|title }}
+                        </span>
+                        <span class="px-2 py-1 rounded text-xs font-semibold
+                            {% if event.status == 'scheduled' %}bg-gray-700 text-gray-200
+                            {% elseif event.status == 'open' %}bg-green-900 text-green-200
+                            {% elseif event.status == 'closed' %}bg-yellow-900 text-yellow-200
+                            {% elseif event.status == 'finished' %}bg-blue-900 text-blue-200
+                            {% elseif event.status == 'cancelled' %}bg-red-900 text-red-200{% endif %}">
+                            {% if event.status == 'scheduled' %}Agendado
+                            {% elseif event.status == 'open' %}Aberto
+                            {% elseif event.status == 'closed' %}Fechado
+                            {% elseif event.status == 'finished' %}Finalizado
+                            {% elseif event.status == 'cancelled' %}Cancelado{% endif %}
+                        </span>
+                    </div>
+                    {% if event.description %}
+                    <div class="text-gray-300 whitespace-pre-wrap mb-3">{{ event.description }}</div>
+                    {% endif %}
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                        <div>
+                            <span class="text-gray-500">Data:</span>
+                            <span class="text-gray-300 ml-1">{{ event.event_date|date('d/m/Y H:i') }}</span>
+                        </div>
+                        {% if event.map %}
+                        <div>
+                            <span class="text-gray-500">Mapa:</span>
+                            <span class="text-gray-300 ml-1">{{ event.map }}</span>
+                        </div>
+                        {% endif %}
+                        {% if event.max_participants > 0 %}
+                        <div>
+                            <span class="text-gray-500">Vagas:</span>
+                            <span class="text-gray-300 ml-1">{{ event.total_registrations }}/{{ event.max_participants }}</span>
+                        </div>
+                        {% endif %}
+                        <div>
+                            <span class="text-gray-500">Criado por:</span>
+                            <span class="text-gray-300 ml-1">{{ event.creator_username }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="flex gap-2 pt-4 border-t border-gray-700">
+                <a href="/{{ guild.slug }}/admin/eventos/{{ event.id }}/edit" class="px-3 py-1 bg-gray-600 hover:bg-gray-500 text-white text-sm rounded transition-colors">Editar</a>
+                <a href="/{{ guild.slug }}/admin/eventos/{{ event.id }}/inscricoes" class="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded transition-colors">Inscrições ({{ event.total_registrations }})</a>
+                <form action="/{{ guild.slug }}/admin/eventos/{{ event.id }}/delete" method="POST" class="inline" onsubmit="return confirm('Tem certeza que deseja excluir este evento?')">
+                    <button type="submit" class="px-3 py-1 bg-red-600 hover:bg-red-700 text-white text-sm rounded transition-colors">Excluir</button>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="mt-6">
+        <a href="/{{ guild.slug }}/admin" class="inline-flex items-center px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white font-semibold rounded-lg transition-colors">
+            ← Voltar ao Painel Admin
+        </a>
+    </div>
+</div>
+{% endblock %}
+

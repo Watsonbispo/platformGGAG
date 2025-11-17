@@ -1,0 +1,17 @@
+{% extends "layouts/base.twig" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block body %}
+<div class="min-h-screen flex items-center justify-center">
+    <div class="text-center">
+        <h1 class="text-4xl font-bold mb-4">Link Inválido</h1>
+        <p class="text-xl text-gray-400 mb-8">Este link de ativação é inválido ou expirou.</p>
+        <p class="text-gray-500 mb-8">Entre em contato com o líder da guilda para receber um novo link.</p>
+        <a href="/" class="bg-blue-600 hover:bg-blue-700 px-6 py-3 rounded-lg inline-block">
+            Voltar ao início
+        </a>
+    </div>
+</div>
+{% endblock %}
+

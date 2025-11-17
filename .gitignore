@@ -1,0 +1,41 @@
+# Dependências
+/vendor/
+/node_modules/
+
+# Arquivos de ambiente
+.env
+.env.local
+
+# Uploads
+/public/uploads/*
+!/public/uploads/.gitkeep
+
+# Sessões e cache
+/storage/sessions/*
+!/storage/sessions/.gitkeep
+/storage/cache/*
+!/storage/cache/.gitkeep
+
+# Logs
+*.log
+/storage/logs/*
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+.docker/
+
+# Arquivos temporários e de sistema
+supervisord.log
+supervisord.pid
+*.pid
+*.lock

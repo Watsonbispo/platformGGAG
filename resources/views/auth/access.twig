@@ -1,0 +1,104 @@
+{% extends "layouts/base.twig" %}
+
+{% block title %}Acesso - Cold Blood System{% endblock %}
+
+{% block body %}
+<div class="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 px-4">
+    <div class="w-full max-w-md">
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold mb-2">Cold Blood System</h1>
+            <p class="text-gray-400">Sistema de Gerenciamento de Guildas</p>
+        </div>
+
+        <div class="bg-gray-800 rounded-lg shadow-xl p-8 border border-gray-700" x-data="{ mode: 'member' }">
+            <div class="mb-6 flex gap-2">
+                <button 
+                    @click="mode = 'member'"
+                    :class="mode === 'member' ? 'bg-blue-600 text-white' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'"
+                    class="flex-1 py-3 px-4 rounded-lg font-semibold transition-colors"
+                >
+                    Entrar como Membro
+                </button>
+                <button 
+                    @click="mode = 'admin'"
+                    :class="mode === 'admin' ? 'bg-red-600 text-white' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'"
+                    class="flex-1 py-3 px-4 rounded-lg font-semibold transition-colors"
+                >
+                    Entrar como Admin
+                </button>
+            </div>
+
+            <div x-show="mode === 'member'" x-cloak>
+                <form action="/find-guild" method="POST" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2">
+                            Nome da Guilda
+                        </label>
+                        <input 
+                            type="text" 
+                            name="guild_name" 
+                            required
+                            placeholder="Digite o nome exato da guilda"
+                            class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-white placeholder-gray-400"
+                        >
+                    </div>
+                    
+                    {% if error and not is_admin %}
+                    <div class="bg-red-900/50 border border-red-700 text-red-200 px-4 py-3 rounded-lg text-sm">
+                        {{ error }}
+                    </div>
+                    {% endif %}
+
+                    <button 
+                        type="submit"
+                        class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-lg transition-colors"
+                    >
+                        Buscar Guilda
+                    </button>
+                </form>
+            </div>
+
+            <div x-show="mode === 'admin'" x-cloak>
+                <form action="/find-guild-admin" method="POST" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2">
+                            Nome da Guilda
+                        </label>
+                        <input 
+                            type="text" 
+                            name="guild_name" 
+                            required
+                            placeholder="Digite o nome exato da guilda"
+                            class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 text-white placeholder-gray-400"
+                        >
+                    </div>
+                    
+                    {% if error and is_admin %}
+                    <div class="bg-red-900/50 border border-red-700 text-red-200 px-4 py-3 rounded-lg text-sm">
+                        {{ error }}
+                    </div>
+                    {% endif %}
+
+                    <button 
+                        type="submit"
+                        class="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-3 px-4 rounded-lg transition-colors"
+                    >
+                        Buscar Guilda (Admin)
+                    </button>
+                </form>
+            </div>
+
+            <div class="mt-6">
+                <a 
+                    href="/create-guild"
+                    class="block w-full py-3 px-4 rounded-lg font-semibold transition-colors bg-gray-700 text-gray-300 hover:bg-gray-600 text-center"
+                >
+                    Criar Nova Guilda
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+

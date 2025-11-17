@@ -1,0 +1,131 @@
+{% extends "layouts/dashboard.twig" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto">
+    <div class="mb-6">
+        <h1 class="text-3xl font-bold">Solicitações de Alteração de Nickname</h1>
+        <p class="text-gray-400 mt-1">Gerencie as solicitações de alteração de nickname dos membros</p>
+    </div>
+
+    {% if requests|length == 0 %}
+    <div class="bg-gray-800 rounded-lg border border-gray-700 p-12 text-center">
+        <p class="text-gray-400 text-lg">Nenhuma solicitação pendente</p>
+        <p class="text-gray-500 text-sm mt-2">Todas as solicitações foram processadas</p>
+    </div>
+    {% else %}
+    <div class="space-y-4">
+        {% for request in requests %}
+        <div class="bg-gray-800 rounded-lg border border-gray-700 p-6" x-data="{ showRejectForm: false, rejectionReason: \"\" }">
+            <div class="flex items-start gap-4">
+                <div class="flex-shrink-0">
+                    {% if request.avatar_path %}
+                    <img src="{{ request.avatar_path }}" alt="Avatar" class="w-16 h-16 rounded-full object-cover border-2 border-gray-600">
+                    {% else %}
+                    <div class="w-16 h-16 rounded-full bg-gray-700 flex items-center justify-center border-2 border-gray-600">
+                        <span class="text-xl text-gray-400">{{ request.username|slice(0, 1)|upper }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+                
+                <div class="flex-1">
+                    <div class="flex items-start justify-between mb-4">
+                        <div>
+                            <h3 class="text-xl font-semibold">{{ request.username }}</h3>
+                            <p class="text-gray-400 text-sm mt-1">Solicitado em {{ request.created_at|date("d/m/Y H:i") }}</p>
+                        </div>
+                        <span class="px-3 py-1 bg-yellow-900 text-yellow-200 text-sm font-semibold rounded-full">
+                            Pendente
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                        <div class="bg-gray-700/50 rounded-lg p-4">
+                            <p class="text-sm text-gray-400 mb-1">Nickname Atual</p>
+                            <p class="text-lg font-medium">{{ request.current_nick }}</p>
+                        </div>
+                        <div class="bg-gray-700/50 rounded-lg p-4">
+                            <p class="text-sm text-gray-400 mb-1">Novo Nickname Solicitado</p>
+                            <p class="text-lg font-medium text-blue-400">{{ request.requested_nick }}</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-gray-700/50 rounded-lg p-4 mb-4">
+                        <p class="text-sm text-gray-400 mb-2">Justificativa</p>
+                        <p class="text-gray-300 whitespace-pre-wrap">{{ request.justification }}</p>
+                    </div>
+
+                    <div class="flex gap-4">
+                        <form action="/{{ guild.slug }}/admin/nickname/approve" method="POST" class="inline">
+                            <input type="hidden" name="request_id" value="{{ request.id }}">
+                            <button 
+                                type="submit"
+                                class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-6 rounded-lg transition-colors"
+                                onclick="return confirm(\"Tem certeza que deseja aprovar esta solicitação? O nickname será alterado para: {{ request.requested_nick }}\")"
+                            >
+                                Aprovar
+                            </button>
+                        </form>
+
+                        <button 
+                            type="button"
+                            @click="showRejectForm = !showRejectForm"
+                            class="bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-6 rounded-lg transition-colors"
+                        >
+                            Rejeitar
+                        </button>
+                    </div>
+
+                    <div x-show="showRejectForm" x-cloak class="mt-4 bg-gray-700/50 rounded-lg p-4">
+                        <form action="/{{ guild.slug }}/admin/nickname/reject" method="POST" class="space-y-4">
+                            <input type="hidden" name="request_id" value="{{ request.id }}">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-300 mb-2">
+                                    Motivo da Rejeição (opcional)
+                                </label>
+                                <textarea 
+                                    name="rejection_reason" 
+                                    rows="3"
+                                    placeholder="Explique o motivo da rejeição..."
+                                    maxlength="500"
+                                    x-model="rejectionReason"
+                                    class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 text-white resize-none"
+                                ></textarea>
+                                <p class="text-xs text-gray-500 mt-2">O motivo será enviado ao membro via notificação</p>
+                            </div>
+                            <div class="flex gap-4">
+                                <button 
+                                    type="submit"
+                                    class="bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-6 rounded-lg transition-colors"
+                                    onclick="return confirm(\"Tem certeza que deseja rejeitar esta solicitação?\")"
+                                >
+                                    Confirmar Rejeição
+                                </button>
+                                <button 
+                                    type="button"
+                                    @click="showRejectForm = false; rejectionReason = \"\""
+                                    class="px-6 py-2 bg-gray-600 hover:bg-gray-500 text-white font-semibold rounded-lg transition-colors"
+                                >
+                                    Cancelar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="mt-6">
+        <a 
+            href="/{{ guild.slug }}/admin"
+            class="inline-flex items-center px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white font-semibold rounded-lg transition-colors"
+        >
+            ← Voltar ao Painel Admin
+        </a>
+    </div>
+</div>
+{% endblock %}

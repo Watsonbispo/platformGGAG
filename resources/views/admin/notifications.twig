@@ -1,0 +1,548 @@
+{% extends "layouts/dashboard.twig" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto" x-data="notificationManager()" x-init="init()">
+    <div class="mb-6">
+        <h1 class="text-3xl font-bold">Notificações</h1>
+        <p class="text-gray-400 mt-1">Todas as suas notificações</p>
+        <p class="text-gray-500 text-sm mt-1" x-show="unreadCount > 0">
+            <span x-text="unreadCount"></span> não lida(s)
+        </p>
+    </div>
+
+    {% if error == 'delete_failed' %}
+    <div class="mb-4 bg-red-900/50 border border-red-700 rounded-lg p-4">
+        <p class="text-red-200">Erro ao excluir notificação. Tente novamente.</p>
+    </div>
+    {% endif %}
+
+    <div id="notifications-container" class="space-y-4">
+        {% if notifications|length == 0 %}
+        <div class="bg-gray-800 rounded-lg border border-gray-700 p-12 text-center">
+            <p class="text-gray-400 text-lg">Nenhuma notificação</p>
+            <p class="text-gray-500 text-sm mt-2">Você não possui notificações no momento</p>
+        </div>
+        {% else %}
+        {% for notification in notifications %}
+        <div class="notification-item bg-gray-800 rounded-lg border border-gray-700 p-6 {% if not notification.is_read %}border-l-4 border-l-blue-500{% endif %}" 
+             data-notification-id="{{ notification.id }}"
+             data-type="{{ notification.type }}"
+             data-message-id="{{ notification.id }}"
+             {% if notification.type == "nickname_request" and notification.metadata %}
+             x-data="notificationItem({{ notification.id }}, '{{ notification.type }}', {{ notification.is_read ? 'true' : 'false' }}, '{{ notification.metadata|json_encode|e('js') }}')"
+             {% else %}
+             x-data="notificationItem({{ notification.id }}, '{{ notification.type }}', {{ notification.is_read ? 'true' : 'false' }}, null)"
+             {% endif %}>
+            <div class="flex items-start justify-between">
+                <div class="flex-1">
+                    <div class="flex items-center gap-3 mb-2">
+                        <span class="px-2 py-1 rounded text-xs font-semibold
+                            {% if notification.type == "success" %}bg-green-900 text-green-200
+                            {% elseif notification.type == "error" %}bg-red-900 text-red-200
+                            {% elseif notification.type == "warning" %}bg-yellow-900 text-yellow-200
+                            {% elseif notification.type == "event" %}bg-purple-900 text-purple-200
+                            {% elseif notification.type == "nickname_request" %}bg-orange-900 text-orange-200
+                            {% else %}bg-blue-900 text-blue-200{% endif %}">
+                            {% if notification.type == "success" %}Sucesso
+                            {% elseif notification.type == "error" %}Erro
+                            {% elseif notification.type == "warning" %}Aviso
+                            {% elseif notification.type == "event" %}Evento
+                            {% elseif notification.type == "nickname_request" %}Solicitação de Nickname
+                            {% else %}Info{% endif %}
+                        </span>
+                        {% if not notification.is_read %}
+                        <span class="px-2 py-1 bg-blue-600 text-white text-xs rounded-full">Nova</span>
+                        {% endif %}
+                        <span class="text-gray-500 text-sm">{{ notification.created_at|date("d/m/Y H:i") }}</span>
+                    </div>
+                    <h3 class="text-lg font-semibold mb-2">{{ notification.title }}</h3>
+                    <p class="text-gray-300 mb-4">{{ notification.message }}</p>
+                    
+                    {% if notification.type == "nickname_request" and notification.metadata %}
+                    {% set meta = notification.metadata %}
+                    <div class="bg-gray-700/50 rounded-lg p-4 mb-4">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
+                            <div>
+                                <p class="text-sm text-gray-400 mb-1">Nickname Atual</p>
+                                <p class="text-lg font-medium">{{ meta.current_nick|default('') }}</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-400 mb-1">Novo Nickname</p>
+                                <p class="text-lg font-medium text-blue-400">{{ meta.requested_nick|default('') }}</p>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <p class="text-sm text-gray-400 mb-2">Justificativa</p>
+                            <p class="text-gray-300 whitespace-pre-wrap">{{ meta.justification|default('') }}</p>
+                        </div>
+                        <div class="flex gap-3 mt-4">
+                            <button 
+                                @click="approveNickname()"
+                                :disabled="processing"
+                                class="bg-green-600 hover:bg-green-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white font-semibold py-2 px-6 rounded-lg transition-colors"
+                            >
+                                <span x-show="!processing">Aprovar</span>
+                                <span x-show="processing">Processando...</span>
+                            </button>
+                            <button 
+                                @click="showRejectForm = !showRejectForm"
+                                :disabled="processing"
+                                class="bg-red-600 hover:bg-red-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white font-semibold py-2 px-6 rounded-lg transition-colors"
+                            >
+                                Rejeitar
+                            </button>
+                        </div>
+                        <div x-show="showRejectForm" x-cloak class="mt-4 bg-gray-700/50 rounded-lg p-4">
+                            <textarea 
+                                x-model="rejectionReason"
+                                rows="3"
+                                placeholder="Motivo da rejeição (opcional)"
+                                maxlength="500"
+                                class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 text-white resize-none"
+                            ></textarea>
+                            <div class="flex gap-3 mt-3">
+                                <button 
+                                    @click="rejectNickname()"
+                                    :disabled="processing"
+                                    class="bg-red-600 hover:bg-red-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white font-semibold py-2 px-4 rounded-lg transition-colors"
+                                >
+                                    <span x-show="!processing">Confirmar Rejeição</span>
+                                    <span x-show="processing">Processando...</span>
+                                </button>
+                                <button 
+                                    @click="showRejectForm = false; rejectionReason = ''"
+                                    :disabled="processing"
+                                    class="px-4 py-2 bg-gray-600 hover:bg-gray-500 text-white font-semibold rounded-lg transition-colors"
+                                >
+                                    Cancelar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    <div class="flex gap-3 items-center">
+                        {% if notification.action_url and notification.type != "nickname_request" %}
+                        <a href="{{ notification.action_url }}" class="text-blue-400 hover:text-blue-300 text-sm font-medium">
+                            Ver detalhes →
+                        </a>
+                        {% endif %}
+                        {% if not notification.is_read and notification.type != "nickname_request" %}
+                        <form action="/{{ guild.slug }}/admin/notifications/read" method="POST" class="inline" x-show="!isRead">
+                            <input type="hidden" name="notification_id" value="{{ notification.id }}">
+                            <input type="hidden" name="redirect_url" value="/{{ guild.slug }}/admin/notifications">
+                            <button type="submit" class="text-gray-400 hover:text-gray-300 text-sm">
+                                Marcar como lida
+                            </button>
+                        </form>
+                        {% endif %}
+                        <form action="/{{ guild.slug }}/admin/notifications/delete" method="POST" class="inline" 
+                              x-data="{ deleting: false }"
+                              @submit="deleting = true">
+                            <input type="hidden" name="notification_id" value="{{ notification.id }}">
+                            <input type="hidden" name="redirect_url" value="/{{ guild.slug }}/admin/notifications">
+                            <button 
+                                type="submit" 
+                                class="text-red-400 hover:text-red-300 text-sm"
+                                :disabled="deleting"
+                                onclick="return confirm('Tem certeza que deseja excluir esta notificação?')"
+                            >
+                                <span x-show="!deleting">Excluir</span>
+                                <span x-show="deleting">Excluindo...</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+        {% endif %}
+    </div>
+</div>
+
+<script>
+function notificationManager() {
+    return {
+        unreadCount: {{ unreadNotifications }},
+        pollingInterval: null,
+        
+        init() {
+            // Inicia polling a cada segundo
+            this.startPolling();
+        },
+        
+        startPolling() {
+            // Polling a cada 3 segundos (otimizado para não sobrecarregar o servidor)
+            this.pollingInterval = setInterval(() => {
+                this.checkNewNotifications();
+            }, 3000); // 3 segundos
+        },
+        
+        stopPolling() {
+            if (this.pollingInterval) {
+                clearInterval(this.pollingInterval);
+            }
+        },
+        
+        async checkNewNotifications() {
+            try {
+                const response = await fetch('/{{ guild.slug }}/admin/notifications/api', {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                });
+                
+                if (!response.ok) {
+                    if (response.status !== 401) {
+                        console.error('Erro na resposta:', response.status);
+                    }
+                    return;
+                }
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    this.unreadCount = data.unread_count || 0;
+                    
+                    // Adiciona novas notificações que ainda não estão na página
+                    if (data.notifications && data.notifications.length > 0) {
+                        const container = document.getElementById('notifications-container');
+                        if (!container) return;
+                        
+                        const existingIds = new Set(
+                            Array.from(container.querySelectorAll('.notification-item'))
+                                .map(el => el.dataset.notificationId)
+                        );
+                        
+                        // Adiciona apenas notificações novas (não lidas) que ainda não estão na página
+                        data.notifications.forEach(notif => {
+                            if (!notif.is_read && !existingIds.has(notif.id.toString())) {
+                                this.addNotificationToPage(notif);
+                            }
+                        });
+                    }
+                }
+            } catch (error) {
+                // Silencia erros de rede (normal durante desenvolvimento)
+                if (error.message && !error.message.includes('Failed to fetch')) {
+                    console.error('Erro ao buscar notificações:', error);
+                }
+            }
+        },
+        
+        addNotificationToPage(notification) {
+            const container = document.getElementById('notifications-container');
+            if (!container) return;
+            
+            const notificationHtml = this.buildNotificationHtml(notification);
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = notificationHtml;
+            const newElement = tempDiv.firstElementChild;
+            
+            container.insertBefore(newElement, container.firstChild);
+            
+            // Inicializa Alpine.js no novo elemento (se Alpine estiver disponível)
+            if (typeof Alpine !== 'undefined' && Alpine) {
+                Alpine.initTree(newElement);
+            } else {
+                // Aguarda Alpine carregar
+                setTimeout(() => {
+                    if (typeof Alpine !== 'undefined' && Alpine) {
+                        Alpine.initTree(newElement);
+                    }
+                }, 100);
+            }
+        },
+        
+        buildNotificationHtml(notification) {
+            const isRead = notification.is_read ? '' : 'border-l-4 border-l-blue-500';
+            const typeClass = this.getTypeClass(notification.type);
+            const typeLabel = this.getTypeLabel(notification.type);
+            let metadata = null;
+            
+            try {
+                if (notification.metadata) {
+                    if (typeof notification.metadata === 'string') {
+                        // Tenta parsear, se falhar tenta parsear novamente (pode ter escape duplo)
+                        try {
+                            metadata = JSON.parse(notification.metadata);
+                        } catch (e1) {
+                            try {
+                                metadata = JSON.parse(JSON.parse(notification.metadata));
+                            } catch (e2) {
+                                console.error('Erro ao parsear metadata:', e2, notification.metadata);
+                                metadata = null;
+                            }
+                        }
+                    } else {
+                        metadata = notification.metadata;
+                    }
+                } else {
+                    metadata = null;
+                }
+            } catch (e) {
+                console.error('Erro ao processar metadata:', e);
+                metadata = null;
+            }
+            
+            const createdDate = new Date(notification.created_at).toLocaleString('pt-BR', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+            
+            let nicknameSection = '';
+            if (notification.type === 'nickname_request' && metadata) {
+                // Escapa o metadata para uso seguro no HTML/JavaScript
+                const metadataJson = JSON.stringify(metadata).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                nicknameSection = `
+                    <div class="bg-gray-700/50 rounded-lg p-4 mb-4" x-data="notificationItem(${notification.id}, 'nickname_request', ${notification.is_read ? 'true' : 'false'}, '${metadataJson}')">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
+                            <div>
+                                <p class="text-sm text-gray-400 mb-1">Nickname Atual</p>
+                                <p class="text-lg font-medium">${(metadata.current_nick || '').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-400 mb-1">Novo Nickname</p>
+                                <p class="text-lg font-medium text-blue-400">${(metadata.requested_nick || '').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <p class="text-sm text-gray-400 mb-2">Justificativa</p>
+                            <p class="text-gray-300 whitespace-pre-wrap">${(metadata.justification || '').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>
+                        </div>
+                        <div class="flex gap-3 mt-4">
+                            <button @click="approveNickname()" :disabled="processing" class="bg-green-600 hover:bg-green-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white font-semibold py-2 px-6 rounded-lg transition-colors">
+                                <span x-show="!processing">Aprovar</span>
+                                <span x-show="processing">Processando...</span>
+                            </button>
+                            <button @click="showRejectForm = !showRejectForm" :disabled="processing" class="bg-red-600 hover:bg-red-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white font-semibold py-2 px-6 rounded-lg transition-colors">
+                                Rejeitar
+                            </button>
+                        </div>
+                        <div x-show="showRejectForm" x-cloak class="mt-4 bg-gray-700/50 rounded-lg p-4">
+                            <textarea x-model="rejectionReason" rows="3" placeholder="Motivo da rejeição (opcional)" maxlength="500" class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 text-white resize-none"></textarea>
+                            <div class="flex gap-3 mt-3">
+                                <button @click="rejectNickname()" :disabled="processing" class="bg-red-600 hover:bg-red-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white font-semibold py-2 px-4 rounded-lg transition-colors">
+                                    <span x-show="!processing">Confirmar Rejeição</span>
+                                    <span x-show="processing">Processando...</span>
+                                </button>
+                                <button @click="showRejectForm = false; rejectionReason = ''" :disabled="processing" class="px-4 py-2 bg-gray-600 hover:bg-gray-500 text-white font-semibold rounded-lg transition-colors">
+                                    Cancelar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            return `
+                <div class="notification-item bg-gray-800 rounded-lg border border-gray-700 p-6 ${isRead}" 
+                     data-notification-id="${notification.id}"
+                     data-type="${notification.type}"
+                     data-message-id="${notification.id}"
+                     ${notification.type === 'nickname_request' && metadata ? `data-metadata='${JSON.stringify(metadata).replace(/'/g, "\\'")}'` : ''}>
+                    <div class="flex items-start justify-between">
+                        <div class="flex-1">
+                            <div class="flex items-center gap-3 mb-2">
+                                <span class="px-2 py-1 rounded text-xs font-semibold ${typeClass}">${typeLabel}</span>
+                                ${notification.is_read ? '' : '<span class="px-2 py-1 bg-blue-600 text-white text-xs rounded-full">Nova</span>'}
+                                <span class="text-gray-500 text-sm">${createdDate}</span>
+                            </div>
+                            <h3 class="text-lg font-semibold mb-2">${(notification.title || '').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</h3>
+                            <p class="text-gray-300 mb-4">${(notification.message || '').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>
+                            ${nicknameSection}
+                        </div>
+                    </div>
+                </div>
+            `;
+        },
+        
+        getTypeClass(type) {
+            const classes = {
+                'success': 'bg-green-900 text-green-200',
+                'error': 'bg-red-900 text-red-200',
+                'warning': 'bg-yellow-900 text-yellow-200',
+                'event': 'bg-purple-900 text-purple-200',
+                'nickname_request': 'bg-orange-900 text-orange-200'
+            };
+            return classes[type] || 'bg-blue-900 text-blue-200';
+        },
+        
+        getTypeLabel(type) {
+            const labels = {
+                'success': 'Sucesso',
+                'error': 'Erro',
+                'warning': 'Aviso',
+                'event': 'Evento',
+                'nickname_request': 'Solicitação de Nickname'
+            };
+            return labels[type] || 'Info';
+        }
+    };
+}
+
+function notificationItem(id, type, isRead, metadata) {
+    console.log('notificationItem inicializado:', { id, type, isRead, metadata });
+    
+    // Normaliza metadata - pode vir como objeto ou string JSON
+    let normalizedMetadata = {};
+    try {
+        if (metadata === null || metadata === undefined) {
+            normalizedMetadata = {};
+        } else if (typeof metadata === 'string') {
+            // Se for string, tenta parsear
+            try {
+                normalizedMetadata = JSON.parse(metadata);
+                console.log('Metadata parseado:', normalizedMetadata);
+            } catch (e) {
+                console.error('Erro ao parsear metadata:', e, 'Metadata original:', metadata);
+                normalizedMetadata = {};
+            }
+        } else if (metadata && typeof metadata === 'object') {
+            normalizedMetadata = metadata;
+        }
+    } catch (e) {
+        console.error('Erro ao processar metadata:', e, metadata);
+        normalizedMetadata = {};
+    }
+    
+    return {
+        notificationId: id,
+        messageId: id, // Para compatibilidade
+        type: type,
+        isRead: isRead,
+        metadata: normalizedMetadata,
+        showRejectForm: false,
+        rejectionReason: '',
+        processing: false,
+        
+        async approveNickname() {
+            console.log('approveNickname chamado!', { notificationId: this.notificationId, messageId: this.messageId });
+            if (this.processing) {
+                console.log('Já está processando, ignorando...');
+                return;
+            }
+            this.processing = true;
+            console.log('Iniciando processamento...');
+            
+            try {
+                console.log('Aprovando nickname, notificationId:', this.notificationId, 'messageId:', this.messageId);
+                const formData = new FormData();
+                formData.append('message_id', this.notificationId);
+                
+                const response = await fetch('/{{ guild.slug }}/admin/notifications/approve-nickname', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: formData
+                });
+                
+                console.log('Response status:', response.status);
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('Erro na resposta:', errorText);
+                    let errorData;
+                    try {
+                        errorData = JSON.parse(errorText);
+                    } catch (e) {
+                        errorData = { error: errorText || 'Erro desconhecido' };
+                    }
+                    throw new Error(errorData.error || `Erro HTTP ${response.status}`);
+                }
+                
+                const data = await response.json();
+                console.log('Dados recebidos:', data);
+                
+                if (data.success) {
+                    // Remove a notificação da tela
+                    const notificationElement = document.querySelector(`[data-notification-id="${this.notificationId}"]`);
+                    if (notificationElement) {
+                        notificationElement.style.opacity = '0';
+                        notificationElement.style.transition = 'opacity 0.3s';
+                        setTimeout(() => notificationElement.remove(), 300);
+                    }
+                    alert('Solicitação aprovada com sucesso!');
+                    // Recarrega após 1 segundo
+                    setTimeout(() => location.reload(), 1000);
+                } else {
+                    alert('Erro ao aprovar solicitação: ' + (data.error || 'Erro desconhecido'));
+                    this.processing = false;
+                }
+            } catch (error) {
+                console.error('Erro completo:', error);
+                alert('Erro ao processar solicitação: ' + (error.message || 'Erro desconhecido'));
+                this.processing = false;
+            }
+        },
+        
+        async rejectNickname() {
+            if (this.processing) return;
+            this.processing = true;
+            
+            try {
+                console.log('Rejeitando nickname, notificationId:', this.notificationId, 'reason:', this.rejectionReason);
+                const formData = new FormData();
+                formData.append('message_id', this.notificationId);
+                formData.append('rejection_reason', this.rejectionReason || '');
+                
+                const response = await fetch('/{{ guild.slug }}/admin/notifications/reject-nickname', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: formData
+                });
+                
+                console.log('Response status:', response.status);
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('Erro na resposta:', errorText);
+                    let errorData;
+                    try {
+                        errorData = JSON.parse(errorText);
+                    } catch (e) {
+                        errorData = { error: errorText || 'Erro desconhecido' };
+                    }
+                    throw new Error(errorData.error || `Erro HTTP ${response.status}`);
+                }
+                
+                const data = await response.json();
+                console.log('Dados recebidos:', data);
+                
+                if (data.success) {
+                    // Remove a notificação da tela
+                    const notificationElement = document.querySelector(`[data-notification-id="${this.notificationId}"]`);
+                    if (notificationElement) {
+                        notificationElement.style.opacity = '0';
+                        notificationElement.style.transition = 'opacity 0.3s';
+                        setTimeout(() => notificationElement.remove(), 300);
+                    }
+                    alert('Solicitação rejeitada com sucesso!');
+                    // Recarrega após 1 segundo
+                    setTimeout(() => location.reload(), 1000);
+                } else {
+                    alert('Erro ao rejeitar solicitação: ' + (data.error || 'Erro desconhecido'));
+                    this.processing = false;
+                }
+            } catch (error) {
+                console.error('Erro completo:', error);
+                alert('Erro ao processar solicitação: ' + (error.message || 'Erro desconhecido'));
+                this.processing = false;
+            }
+        }
+    };
+}
+</script>
+{% endblock %}
