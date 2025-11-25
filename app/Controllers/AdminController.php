@@ -3,6 +3,7 @@ namespace App\Controllers;
 use App\Core\View;
 use App\Core\Database;
 use App\Core\Config;
+use App\Services\WebSocketClient;
 
 class AdminController
 {
@@ -33,7 +34,7 @@ class AdminController
         $stmt->execute([$guild['id']]);
         $totalMembers = $stmt->fetch()['total'];
 
-        $stmt = $db->prepare("SELECT COUNT(*) as total FROM events WHERE guild_id = ? AND status IN ('scheduled', 'open')");
+        $stmt = $db->prepare("SELECT COUNT(*) as total FROM events WHERE guild_id = ? AND status IN ('scheduled', 'open') AND event_date > NOW()");
         $stmt->execute([$guild['id']]);
         $activeEvents = $stmt->fetch()['total'];
 
@@ -707,6 +708,382 @@ class AdminController
     }
 
     /**
+     * Gera relatório de membros (CSV ou PDF)
+     */
+    public function membersReport(string $guildSlug): void
+    {
+        if (!isset($_SESSION['user_id']) || !isset($_SESSION['guild_slug']) || $_SESSION['guild_slug'] !== $guildSlug) {
+            header('Location: /' . $guildSlug . '/login');
+            exit;
+        }
+
+        if ($_SESSION['role'] !== 'admin') {
+            header('Location: /' . $guildSlug . '/dashboard');
+            exit;
+        }
+
+        $formato = strtolower($_GET['formato'] ?? 'csv');
+        if (!in_array($formato, ['csv', 'pdf'])) {
+            $formato = 'csv';
+        }
+
+        $db = Database::getConnection();
+        $stmt = $db->prepare("SELECT * FROM guilds WHERE slug = ?");
+        $stmt->execute([$guildSlug]);
+        $guild = $stmt->fetch();
+
+        if (!$guild) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Guilda não encontrada']);
+            return;
+        }
+
+        // Busca todos os membros com suas informações
+        $stmt = $db->prepare("
+            SELECT u.*, r.name as rank_name, r.color as rank_color, r.level as rank_level
+            FROM users u
+            LEFT JOIN ranks r ON u.rank_id = r.id
+            WHERE u.guild_id = ?
+            ORDER BY 
+                CASE u.status
+                    WHEN 'active' THEN 1
+                    WHEN 'suspended' THEN 2
+                    WHEN 'banned' THEN 3
+                END,
+                r.level DESC,
+                u.username ASC
+        ");
+        $stmt->execute([$guild['id']]);
+        $members = $stmt->fetchAll();
+
+        if ($formato === 'csv') {
+            $this->generateMembersCSV($guild, $members);
+        } else {
+            $this->generateMembersPDF($guild, $members);
+        }
+    }
+
+    /**
+     * Gera relatório CSV de membros
+     */
+    private function generateMembersCSV(array $guild, array $members): void
+    {
+        $filename = 'membros_' . $guild['slug'] . '_' . date('Y-m-d') . '.csv';
+        
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Pragma: no-cache');
+        header('Expires: 0');
+
+        // Adiciona BOM para UTF-8 (ajuda Excel a reconhecer corretamente)
+        echo "\xEF\xBB\xBF";
+
+        // Função auxiliar para formatar campos com aspas e espaçamento
+        $formatField = function($value, $minWidth = 20) {
+            $value = trim((string)$value);
+            // Remove quebras de linha e caracteres problemáticos
+            $value = str_replace(["\n", "\r", "\t"], ' ', $value);
+            // Adiciona aspas para garantir que espaços sejam preservados
+            // e forçar Excel a tratar como texto
+            $padded = str_pad($value, $minWidth, ' ', STR_PAD_RIGHT);
+            return '"' . $padded . '"';
+        };
+
+        // Cabeçalho com espaçamento adequado
+        $headers = [
+            $formatField('ID', 10),
+            $formatField('Usuário', 25),
+            $formatField('Nick no Jogo', 25),
+            $formatField('Email', 35),
+            $formatField('Classe', 18),
+            $formatField('Patente', 25),
+            $formatField('Status', 15),
+            $formatField('Função', 18),
+            $formatField('Data de Entrada', 25),
+            $formatField('Última Atualização', 25),
+            $formatField('Motivo do Ban', 50)
+        ];
+        
+        // Escreve cabeçalho com ponto-e-vírgula (padrão brasileiro)
+        echo implode(";", $headers) . "\n";
+
+        // Dados
+        foreach ($members as $member) {
+            $class = '';
+            if ($member['class']) {
+                $classMap = [
+                    'rusher' => 'Rusher',
+                    'support' => 'Support',
+                    'grenadier' => 'Grenadier',
+                    'capitao' => 'Capitão'
+                ];
+                $class = $classMap[$member['class']] ?? $member['class'];
+            }
+
+            $status = '';
+            if ($member['status'] === 'active') {
+                $status = 'Ativo';
+            } elseif ($member['status'] === 'suspended') {
+                $status = 'Suspenso';
+            } elseif ($member['status'] === 'banned') {
+                $status = 'Banido';
+            }
+
+            $role = $member['role'] === 'admin' ? 'Administrador' : 'Membro';
+
+            // Formata data como texto com formato brasileiro completo
+            // Usa aspas simples no início para forçar Excel a tratar como texto
+            $dataEntrada = '';
+            if ($member['created_at']) {
+                $dataEntrada = "'" . date('d/m/Y H:i', strtotime($member['created_at']));
+            }
+
+            $dataAtualizacao = '';
+            if ($member['updated_at']) {
+                $dataAtualizacao = "'" . date('d/m/Y H:i', strtotime($member['updated_at']));
+            }
+
+            // Prepara os dados com formatação adequada
+            $row = [
+                $formatField((string)$member['id'], 10),
+                $formatField($member['username'], 25),
+                $formatField($member['game_nick'] ?? '', 25),
+                $formatField($member['email'] ?? '', 35),
+                $formatField($class, 18),
+                $formatField($member['rank_name'] ?? 'Sem patente', 25),
+                $formatField($status, 15),
+                $formatField($role, 18),
+                $formatField($dataEntrada, 25),
+                $formatField($dataAtualizacao, 25),
+                $formatField($member['ban_reason'] ?? '', 50)
+            ];
+
+            // Escreve linha com ponto-e-vírgula
+            echo implode(";", $row) . "\n";
+        }
+
+        exit;
+    }
+
+    /**
+     * Gera relatório PDF de membros (HTML para impressão)
+     */
+    private function generateMembersPDF(array $guild, array $members): void
+    {
+        $html = '<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Relatório de Membros - ' . htmlspecialchars($guild['name']) . '</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 12px;
+            color: #333;
+            padding: 20px;
+            background: #fff;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 3px solid #333;
+            padding-bottom: 20px;
+        }
+        .header h1 {
+            font-size: 24px;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        .header p {
+            font-size: 14px;
+            color: #666;
+        }
+        .info {
+            margin-bottom: 20px;
+            padding: 10px;
+            background: #f5f5f5;
+            border-radius: 5px;
+        }
+        .info p {
+            margin: 5px 0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            page-break-inside: auto;
+        }
+        thead {
+            background: #333;
+            color: #fff;
+        }
+        thead th {
+            padding: 10px;
+            text-align: left;
+            font-weight: bold;
+            border: 1px solid #555;
+        }
+        tbody tr {
+            border-bottom: 1px solid #ddd;
+            page-break-inside: avoid;
+        }
+        tbody tr:nth-child(even) {
+            background: #f9f9f9;
+        }
+        tbody td {
+            padding: 8px 10px;
+            border: 1px solid #ddd;
+        }
+        .badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: bold;
+        }
+        .badge-active {
+            background: #28a745;
+            color: #fff;
+        }
+        .badge-suspended {
+            background: #ffc107;
+            color: #333;
+        }
+        .badge-banned {
+            background: #dc3545;
+            color: #fff;
+        }
+        .badge-admin {
+            background: #007bff;
+            color: #fff;
+        }
+        .badge-class {
+            background: #6c757d;
+            color: #fff;
+        }
+        .footer {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 2px solid #333;
+            text-align: center;
+            font-size: 10px;
+            color: #666;
+        }
+        @media print {
+            body {
+                padding: 10px;
+            }
+            .no-print {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>' . htmlspecialchars($guild['name']) . '</h1>
+        <p>Relatório de Membros</p>
+        <p style="font-size: 12px; margin-top: 5px;">Gerado em ' . date('d/m/Y H:i') . '</p>
+    </div>
+
+    <div class="info">
+        <p><strong>Total de Membros:</strong> ' . count($members) . '</p>
+        <p><strong>Membros Ativos:</strong> ' . count(array_filter($members, function($m) { return $m['status'] === 'active'; })) . '</p>
+        <p><strong>Administradores:</strong> ' . count(array_filter($members, function($m) { return $m['role'] === 'admin'; })) . '</p>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Usuário</th>
+                <th>Nick no Jogo</th>
+                <th>Email</th>
+                <th>Classe</th>
+                <th>Patente</th>
+                <th>Status</th>
+                <th>Função</th>
+                <th>Data de Entrada</th>
+            </tr>
+        </thead>
+        <tbody>';
+
+        foreach ($members as $member) {
+            $class = '';
+            if ($member['class']) {
+                $classMap = [
+                    'rusher' => 'Rusher',
+                    'support' => 'Support',
+                    'grenadier' => 'Grenadier',
+                    'capitao' => 'Capitão'
+                ];
+                $class = $classMap[$member['class']] ?? $member['class'];
+            }
+
+            $statusBadge = '';
+            if ($member['status'] === 'active') {
+                $statusBadge = '<span class="badge badge-active">Ativo</span>';
+            } elseif ($member['status'] === 'suspended') {
+                $statusBadge = '<span class="badge badge-suspended">Suspenso</span>';
+            } elseif ($member['status'] === 'banned') {
+                $statusBadge = '<span class="badge badge-banned">Banido</span>';
+            }
+
+            $roleBadge = $member['role'] === 'admin' 
+                ? '<span class="badge badge-admin">Admin</span>' 
+                : '<span class="badge badge-class">Membro</span>';
+
+            $html .= '<tr>
+                <td>' . $member['id'] . '</td>
+                <td>' . htmlspecialchars($member['username']) . '</td>
+                <td>' . htmlspecialchars($member['game_nick'] ?? '') . '</td>
+                <td>' . htmlspecialchars($member['email'] ?? '') . '</td>
+                <td>' . ($class ? '<span class="badge badge-class">' . htmlspecialchars($class) . '</span>' : '-') . '</td>
+                <td>' . htmlspecialchars($member['rank_name'] ?? 'Sem patente') . '</td>
+                <td>' . $statusBadge . '</td>
+                <td>' . $roleBadge . '</td>
+                <td>' . ($member['created_at'] ? date('d/m/Y H:i', strtotime($member['created_at'])) : '') . '</td>
+            </tr>';
+
+            // Adiciona linha extra para motivo do ban se banido
+            if ($member['status'] === 'banned' && !empty($member['ban_reason'])) {
+                $html .= '<tr style="background: #ffe6e6;">
+                    <td colspan="9" style="padding-left: 30px; font-size: 11px; color: #666;">
+                        <strong>Motivo do Ban:</strong> ' . htmlspecialchars($member['ban_reason']) . '
+                    </td>
+                </tr>';
+            }
+        }
+
+        $html .= '</tbody>
+    </table>
+
+    <div class="footer">
+        <p>Relatório gerado automaticamente pelo sistema de gestão de guilda</p>
+        <p>Página gerada em ' . date('d/m/Y \à\s H:i:s') . '</p>
+    </div>
+
+    <script>
+        window.onload = function() {
+            window.print();
+        };
+    </script>
+</body>
+</html>';
+
+        header('Content-Type: text/html; charset=UTF-8');
+        header('Content-Disposition: inline; filename="relatorio_membros_' . $guild['slug'] . '_' . date('Y-m-d') . '.html"');
+        echo $html;
+        exit;
+    }
+
+    /**
      * Lista todos os avisos da guilda
      */
     public function announcements(string $guildSlug): void
@@ -756,6 +1133,342 @@ class AdminController
             'success' => $_GET['success'] ?? null,
             'error' => $_GET['error'] ?? null
         ]);
+    }
+
+    /**
+     * Formulário para criar novo aviso
+     */
+    public function createAnnouncementForm(string $guildSlug): void
+    {
+        if (!isset($_SESSION['user_id']) || !isset($_SESSION['guild_slug']) || $_SESSION['guild_slug'] !== $guildSlug) {
+            header('Location: /' . $guildSlug . '/login');
+            exit;
+        }
+
+        if ($_SESSION['role'] !== 'admin') {
+            header('Location: /' . $guildSlug . '/dashboard');
+            exit;
+        }
+
+        $db = Database::getConnection();
+        $stmt = $db->prepare("SELECT * FROM guilds WHERE slug = ?");
+        $stmt->execute([$guildSlug]);
+        $guild = $stmt->fetch();
+
+        if (!$guild) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Guilda não encontrada']);
+            return;
+        }
+
+        $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color FROM users u LEFT JOIN ranks r ON u.rank_id = r.id WHERE u.id = ?");
+        $stmt->execute([$_SESSION['user_id']]);
+        $user = $stmt->fetch();
+
+        View::render('admin/create_announcement.twig', [
+            'title' => 'Criar Aviso - ' . $guild['name'],
+            'guild' => $guild,
+            'user' => $user,
+            'username' => $_SESSION['username'],
+        ]);
+    }
+
+    /**
+     * Cria um novo aviso
+     */
+    public function createAnnouncement(string $guildSlug): void
+    {
+        if (!isset($_SESSION['user_id']) || !isset($_SESSION['guild_slug']) || $_SESSION['guild_slug'] !== $guildSlug) {
+            header('Location: /' . $guildSlug . '/login');
+            exit;
+        }
+
+        if ($_SESSION['role'] !== 'admin') {
+            header('Location: /' . $guildSlug . '/dashboard');
+            exit;
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: /' . $guildSlug . '/admin/avisos');
+            exit;
+        }
+
+        $db = Database::getConnection();
+        $stmt = $db->prepare("SELECT * FROM guilds WHERE slug = ?");
+        $stmt->execute([$guildSlug]);
+        $guild = $stmt->fetch();
+
+        if (!$guild) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Guilda não encontrada']);
+            return;
+        }
+
+        $title = trim($_POST['title'] ?? '');
+        $content = trim($_POST['content'] ?? '');
+        $type = trim($_POST['type'] ?? 'general');
+        $isPinned = isset($_POST['is_pinned']) && $_POST['is_pinned'] === '1';
+
+        if (empty($title) || empty($content)) {
+            header('Location: /' . $guildSlug . '/admin/avisos/create?error=Título e conteúdo são obrigatórios');
+            exit;
+        }
+
+        $validTypes = ['rule_change', 'event', 'general', 'new_member', 'promotion', 'important'];
+        if (!in_array($type, $validTypes)) {
+            $type = 'general';
+        }
+
+        $stmt = $db->prepare("INSERT INTO announcements (guild_id, title, content, type, is_pinned, created_by) VALUES (?, ?, ?, ?, ?, ?)");
+        $result = $stmt->execute([$guild['id'], $title, $content, $type, $isPinned ? 1 : 0, $_SESSION['user_id']]);
+
+        if ($result) {
+            $announcementId = $db->lastInsertId();
+            
+            // Envia notificação em tempo real para todos os membros
+            WebSocketClient::getInstance()->notifyGuild($guild['id'], [
+                'type' => 'info',
+                'title' => 'Novo Aviso',
+                'message' => $title,
+                'announcement_id' => $announcementId,
+                'announcement_type' => $type,
+            ]);
+
+            // Cria notificação no banco também
+            $stmt = $db->prepare("INSERT INTO notifications (guild_id, user_id, type, title, message, is_read) VALUES (?, NULL, ?, ?, ?, 0)");
+            $stmt->execute([$guild['id'], $type === 'important' ? 'warning' : 'info', 'Novo Aviso: ' . $title, $content]);
+
+            header('Location: /' . $guildSlug . '/admin/avisos?success=Aviso criado com sucesso!');
+        } else {
+            header('Location: /' . $guildSlug . '/admin/avisos/create?error=Erro ao criar aviso');
+        }
+        exit;
+    }
+
+    /**
+     * Formulário para editar aviso
+     */
+    public function editAnnouncementForm(string $guildSlug, string $announcementId): void
+    {
+        if (!isset($_SESSION['user_id']) || !isset($_SESSION['guild_slug']) || $_SESSION['guild_slug'] !== $guildSlug) {
+            header('Location: /' . $guildSlug . '/login');
+            exit;
+        }
+
+        if ($_SESSION['role'] !== 'admin') {
+            header('Location: /' . $guildSlug . '/dashboard');
+            exit;
+        }
+
+        $db = Database::getConnection();
+        $stmt = $db->prepare("SELECT * FROM guilds WHERE slug = ?");
+        $stmt->execute([$guildSlug]);
+        $guild = $stmt->fetch();
+
+        if (!$guild) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Guilda não encontrada']);
+            return;
+        }
+
+        $announcementIdInt = (int)$announcementId;
+        $stmt = $db->prepare("SELECT * FROM announcements WHERE id = ? AND guild_id = ?");
+        $stmt->execute([$announcementIdInt, $guild['id']]);
+        $announcement = $stmt->fetch();
+
+        if (!$announcement) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Aviso não encontrado']);
+            return;
+        }
+
+        $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color FROM users u LEFT JOIN ranks r ON u.rank_id = r.id WHERE u.id = ?");
+        $stmt->execute([$_SESSION['user_id']]);
+        $user = $stmt->fetch();
+
+        View::render('admin/edit_announcement.twig', [
+            'title' => 'Editar Aviso - ' . $guild['name'],
+            'guild' => $guild,
+            'user' => $user,
+            'username' => $_SESSION['username'],
+            'announcement' => $announcement,
+        ]);
+    }
+
+    /**
+     * Atualiza um aviso
+     */
+    public function updateAnnouncement(string $guildSlug, string $announcementId): void
+    {
+        if (!isset($_SESSION['user_id']) || !isset($_SESSION['guild_slug']) || $_SESSION['guild_slug'] !== $guildSlug) {
+            header('Location: /' . $guildSlug . '/login');
+            exit;
+        }
+
+        if ($_SESSION['role'] !== 'admin') {
+            header('Location: /' . $guildSlug . '/dashboard');
+            exit;
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: /' . $guildSlug . '/admin/avisos');
+            exit;
+        }
+
+        $db = Database::getConnection();
+        $stmt = $db->prepare("SELECT * FROM guilds WHERE slug = ?");
+        $stmt->execute([$guildSlug]);
+        $guild = $stmt->fetch();
+
+        if (!$guild) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Guilda não encontrada']);
+            return;
+        }
+
+        $announcementIdInt = (int)$announcementId;
+        $stmt = $db->prepare("SELECT * FROM announcements WHERE id = ? AND guild_id = ?");
+        $stmt->execute([$announcementIdInt, $guild['id']]);
+        $announcement = $stmt->fetch();
+
+        if (!$announcement) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Aviso não encontrado']);
+            return;
+        }
+
+        $title = trim($_POST['title'] ?? '');
+        $content = trim($_POST['content'] ?? '');
+        $type = trim($_POST['type'] ?? 'general');
+        $isPinned = isset($_POST['is_pinned']) && $_POST['is_pinned'] === '1';
+
+        if (empty($title) || empty($content)) {
+            header('Location: /' . $guildSlug . '/admin/avisos/' . $announcementId . '/edit?error=Título e conteúdo são obrigatórios');
+            exit;
+        }
+
+        $validTypes = ['rule_change', 'event', 'general', 'new_member', 'promotion', 'important'];
+        if (!in_array($type, $validTypes)) {
+            $type = 'general';
+        }
+
+        $stmt = $db->prepare("UPDATE announcements SET title = ?, content = ?, type = ?, is_pinned = ? WHERE id = ? AND guild_id = ?");
+        $result = $stmt->execute([$title, $content, $type, $isPinned ? 1 : 0, $announcementIdInt, $guild['id']]);
+
+        if ($result) {
+            header('Location: /' . $guildSlug . '/admin/avisos?success=Aviso atualizado com sucesso!');
+        } else {
+            header('Location: /' . $guildSlug . '/admin/avisos/' . $announcementId . '/edit?error=Erro ao atualizar aviso');
+        }
+        exit;
+    }
+
+    /**
+     * Deleta um aviso
+     */
+    public function deleteAnnouncement(string $guildSlug, string $announcementId): void
+    {
+        if (!isset($_SESSION['user_id']) || !isset($_SESSION['guild_slug']) || $_SESSION['guild_slug'] !== $guildSlug) {
+            header('Location: /' . $guildSlug . '/login');
+            exit;
+        }
+
+        if ($_SESSION['role'] !== 'admin') {
+            header('Location: /' . $guildSlug . '/dashboard');
+            exit;
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: /' . $guildSlug . '/admin/avisos');
+            exit;
+        }
+
+        $db = Database::getConnection();
+        $stmt = $db->prepare("SELECT * FROM guilds WHERE slug = ?");
+        $stmt->execute([$guildSlug]);
+        $guild = $stmt->fetch();
+
+        if (!$guild) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Guilda não encontrada']);
+            return;
+        }
+
+        $announcementIdInt = (int)$announcementId;
+        $stmt = $db->prepare("SELECT * FROM announcements WHERE id = ? AND guild_id = ?");
+        $stmt->execute([$announcementIdInt, $guild['id']]);
+        $announcement = $stmt->fetch();
+
+        if (!$announcement) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Aviso não encontrado']);
+            return;
+        }
+
+        $stmt = $db->prepare("DELETE FROM announcements WHERE id = ? AND guild_id = ?");
+        $result = $stmt->execute([$announcementIdInt, $guild['id']]);
+
+        if ($result) {
+            header('Location: /' . $guildSlug . '/admin/avisos?success=Aviso excluído com sucesso!');
+        } else {
+            header('Location: /' . $guildSlug . '/admin/avisos?error=Erro ao excluir aviso');
+        }
+        exit;
+    }
+
+    /**
+     * Alterna fixação de um aviso
+     */
+    public function toggleAnnouncementPin(string $guildSlug, string $announcementId): void
+    {
+        if (!isset($_SESSION['user_id']) || !isset($_SESSION['guild_slug']) || $_SESSION['guild_slug'] !== $guildSlug) {
+            header('Location: /' . $guildSlug . '/login');
+            exit;
+        }
+
+        if ($_SESSION['role'] !== 'admin') {
+            header('Location: /' . $guildSlug . '/dashboard');
+            exit;
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: /' . $guildSlug . '/admin/avisos');
+            exit;
+        }
+
+        $db = Database::getConnection();
+        $stmt = $db->prepare("SELECT * FROM guilds WHERE slug = ?");
+        $stmt->execute([$guildSlug]);
+        $guild = $stmt->fetch();
+
+        if (!$guild) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Guilda não encontrada']);
+            return;
+        }
+
+        $announcementIdInt = (int)$announcementId;
+        $stmt = $db->prepare("SELECT * FROM announcements WHERE id = ? AND guild_id = ?");
+        $stmt->execute([$announcementIdInt, $guild['id']]);
+        $announcement = $stmt->fetch();
+
+        if (!$announcement) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Aviso não encontrado']);
+            return;
+        }
+
+        $newPinStatus = $announcement['is_pinned'] ? 0 : 1;
+        $stmt = $db->prepare("UPDATE announcements SET is_pinned = ? WHERE id = ? AND guild_id = ?");
+        $result = $stmt->execute([$newPinStatus, $announcementIdInt, $guild['id']]);
+
+        if ($result) {
+            $message = $newPinStatus ? 'Aviso fixado com sucesso!' : 'Aviso desfixado com sucesso!';
+            header('Location: /' . $guildSlug . '/admin/avisos?success=' . urlencode($message));
+        } else {
+            header('Location: /' . $guildSlug . '/admin/avisos?error=Erro ao alterar fixação do aviso');
+        }
+        exit;
     }
 
     /**
@@ -1269,9 +1982,30 @@ class AdminController
         ]);
 
         if ($result) {
+            $eventId = $db->lastInsertId();
+            
             // Marca o card como publicado
             $stmt = $db->prepare("UPDATE planning_cards SET is_published = TRUE WHERE id = ? AND guild_id = ?");
             $stmt->execute([$cardId, $guild['id']]);
+            
+            // Envia notificação em tempo real para todos os membros
+            WebSocketClient::getInstance()->notifyGuild($guild['id'], [
+                'type' => 'event',
+                'title' => 'Novo Evento Publicado',
+                'message' => "O evento '{$card['title']}' foi publicado!",
+                'event_id' => $eventId,
+                'event_title' => $card['title'],
+                'event_date' => $eventDateTime,
+            ]);
+
+            // Cria notificação no banco de dados para todos os membros
+            $notificationMessage = "Novo evento publicado: {$card['title']}";
+            if ($card['description']) {
+                $notificationMessage .= "\n" . mb_substr($card['description'], 0, 100) . (mb_strlen($card['description']) > 100 ? '...' : '');
+            }
+            $stmt = $db->prepare("INSERT INTO notifications (guild_id, user_id, type, title, message, action_url, is_read) VALUES (?, NULL, 'event', ?, ?, ?, 0)");
+            $actionUrl = '/' . $guildSlug . '/dashboard';
+            $stmt->execute([$guild['id'], 'Novo Evento: ' . $card['title'], $notificationMessage, $actionUrl]);
             
             header('Location: /' . $guildSlug . '/admin?success=Card publicado com sucesso! O evento foi criado.');
         } else {
@@ -1364,7 +2098,8 @@ class AdminController
         // Busca todos os eventos
         $stmt = $db->prepare("
             SELECT e.*, u.username as creator_username,
-                   (SELECT COUNT(*) FROM event_registrations WHERE event_id = e.id AND status IN ('registered', 'confirmed')) as total_registrations
+                   (SELECT COUNT(*) FROM event_registrations WHERE event_id = e.id AND status IN ('registered', 'confirmed')) as total_registrations,
+                   CASE WHEN e.event_date < NOW() THEN 1 ELSE 0 END as is_expired
             FROM events e
             INNER JOIN users u ON e.created_by = u.id
             WHERE e.guild_id = ?
@@ -1372,6 +2107,18 @@ class AdminController
         ");
         $stmt->execute([$guild['id']]);
         $events = $stmt->fetchAll();
+        
+        // Processa eventos para adicionar flag de vencido
+        foreach ($events as &$event) {
+            if ($event['event_date']) {
+                $eventDate = new \DateTime($event['event_date']);
+                $now = new \DateTime();
+                $event['is_expired'] = ($eventDate < $now) ? 1 : 0;
+            } else {
+                $event['is_expired'] = 0;
+            }
+        }
+        unset($event);
 
         $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color FROM users u LEFT JOIN ranks r ON u.rank_id = r.id WHERE u.id = ?");
         $stmt->execute([$_SESSION['user_id']]);
@@ -1386,5 +2133,618 @@ class AdminController
             'success' => $_GET['success'] ?? null,
             'error' => $_GET['error'] ?? null
         ]);
+    }
+
+    /**
+     * Formulário para criar novo evento
+     */
+    public function createEventForm(string $guildSlug): void
+    {
+        if (!isset($_SESSION['user_id']) || !isset($_SESSION['guild_slug']) || $_SESSION['guild_slug'] !== $guildSlug) {
+            header('Location: /' . $guildSlug . '/login');
+            exit;
+        }
+
+        if ($_SESSION['role'] !== 'admin') {
+            header('Location: /' . $guildSlug . '/dashboard');
+            exit;
+        }
+
+        $db = Database::getConnection();
+        $stmt = $db->prepare("SELECT * FROM guilds WHERE slug = ?");
+        $stmt->execute([$guildSlug]);
+        $guild = $stmt->fetch();
+
+        if (!$guild) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Guilda não encontrada']);
+            return;
+        }
+
+        $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color FROM users u LEFT JOIN ranks r ON u.rank_id = r.id WHERE u.id = ?");
+        $stmt->execute([$_SESSION['user_id']]);
+        $user = $stmt->fetch();
+
+        View::render('admin/create_event.twig', [
+            'title' => 'Criar Evento - ' . $guild['name'],
+            'guild' => $guild,
+            'user' => $user,
+            'username' => $_SESSION['username'],
+        ]);
+    }
+
+    /**
+     * Cria um novo evento
+     */
+    public function createEvent(string $guildSlug): void
+    {
+        if (!isset($_SESSION['user_id']) || !isset($_SESSION['guild_slug']) || $_SESSION['guild_slug'] !== $guildSlug) {
+            header('Location: /' . $guildSlug . '/login');
+            exit;
+        }
+
+        if ($_SESSION['role'] !== 'admin') {
+            header('Location: /' . $guildSlug . '/dashboard');
+            exit;
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: /' . $guildSlug . '/admin/eventos');
+            exit;
+        }
+
+        $db = Database::getConnection();
+        $stmt = $db->prepare("SELECT * FROM guilds WHERE slug = ?");
+        $stmt->execute([$guildSlug]);
+        $guild = $stmt->fetch();
+
+        if (!$guild) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Guilda não encontrada']);
+            return;
+        }
+
+        $title = trim($_POST['title'] ?? '');
+        $description = trim($_POST['description'] ?? '');
+        $type = trim($_POST['type'] ?? 'treino');
+        $eventDate = trim($_POST['event_date'] ?? '');
+        $eventTime = trim($_POST['event_time'] ?? '');
+        $status = trim($_POST['status'] ?? 'scheduled');
+        $map = trim($_POST['map'] ?? '');
+        $maxParticipantsInput = trim($_POST['max_participants'] ?? '');
+        $maxParticipants = null;
+        if (!empty($maxParticipantsInput) && is_numeric($maxParticipantsInput)) {
+            $maxParticipants = (int)$maxParticipantsInput;
+            if ($maxParticipants < 0) {
+                $maxParticipants = null;
+            }
+        }
+
+        if (empty($title) || empty($eventDate)) {
+            header('Location: /' . $guildSlug . '/admin/eventos/create?error=Título e data são obrigatórios');
+            exit;
+        }
+
+        $validTypes = ['camp_4v4', 'camp_battle_royale', 'treino', 'torneio', 'guerra'];
+        if (!in_array($type, $validTypes)) {
+            $type = 'treino';
+        }
+
+        $validStatuses = ['scheduled', 'open', 'closed', 'finished', 'cancelled'];
+        if (!in_array($status, $validStatuses)) {
+            $status = 'scheduled';
+        }
+
+        // Combina data e hora
+        $eventDateTime = $eventDate;
+        if (!empty($eventTime)) {
+            $eventDateTime .= ' ' . $eventTime;
+        } else {
+            $eventDateTime .= ' 20:00:00';
+        }
+
+        // Valida apenas o formato da data (não bloqueia eventos no passado - eles simplesmente não aparecerão para players)
+        try {
+            $eventDateObj = new \DateTime($eventDateTime);
+        } catch (\Exception $e) {
+            header('Location: /' . $guildSlug . '/admin/eventos/create?error=Data ou hora inválida');
+            exit;
+        }
+
+        $stmt = $db->prepare("INSERT INTO events (guild_id, type, title, description, event_date, status, map, max_participants, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $result = $stmt->execute([$guild['id'], $type, $title, $description, $eventDateTime, $status, $map ?: null, $maxParticipants, $_SESSION['user_id']]);
+
+        if ($result) {
+            $eventId = $db->lastInsertId();
+            
+            // Envia notificação em tempo real para todos os membros
+            WebSocketClient::getInstance()->notifyGuild($guild['id'], [
+                'type' => 'event',
+                'title' => 'Novo Evento Criado',
+                'message' => $title,
+                'event_id' => $eventId,
+                'event_title' => $title,
+                'event_date' => $eventDateTime,
+            ]);
+
+            // Cria notificação no banco de dados para todos os membros
+            $notificationMessage = "Novo evento: {$title}";
+            if ($description) {
+                $notificationMessage .= "\n" . mb_substr($description, 0, 100) . (mb_strlen($description) > 100 ? '...' : '');
+            }
+            $stmt = $db->prepare("INSERT INTO notifications (guild_id, user_id, type, title, message, action_url, is_read) VALUES (?, NULL, 'event', ?, ?, ?, 0)");
+            $actionUrl = '/' . $guildSlug . '/dashboard';
+            $stmt->execute([$guild['id'], 'Novo Evento: ' . $title, $notificationMessage, $actionUrl]);
+
+            header('Location: /' . $guildSlug . '/admin/eventos?success=Evento criado com sucesso!');
+        } else {
+            header('Location: /' . $guildSlug . '/admin/eventos/create?error=Erro ao criar evento');
+        }
+        exit;
+    }
+
+    /**
+     * Formulário para editar evento
+     */
+    public function editEventForm(string $guildSlug, string $eventId): void
+    {
+        if (!isset($_SESSION['user_id']) || !isset($_SESSION['guild_slug']) || $_SESSION['guild_slug'] !== $guildSlug) {
+            header('Location: /' . $guildSlug . '/login');
+            exit;
+        }
+
+        if ($_SESSION['role'] !== 'admin') {
+            header('Location: /' . $guildSlug . '/dashboard');
+            exit;
+        }
+
+        $db = Database::getConnection();
+        $stmt = $db->prepare("SELECT * FROM guilds WHERE slug = ?");
+        $stmt->execute([$guildSlug]);
+        $guild = $stmt->fetch();
+
+        if (!$guild) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Guilda não encontrada']);
+            return;
+        }
+
+        $eventIdInt = (int)$eventId;
+        $stmt = $db->prepare("SELECT * FROM events WHERE id = ? AND guild_id = ?");
+        $stmt->execute([$eventIdInt, $guild['id']]);
+        $event = $stmt->fetch();
+
+        if (!$event) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Evento não encontrado']);
+            return;
+        }
+
+        // Separa data e hora
+        if ($event['event_date']) {
+            $dateTime = new \DateTime($event['event_date']);
+            $event['event_date_only'] = $dateTime->format('Y-m-d');
+            $event['event_time_only'] = $dateTime->format('H:i');
+        } else {
+            $event['event_date_only'] = '';
+            $event['event_time_only'] = '';
+        }
+
+        $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color FROM users u LEFT JOIN ranks r ON u.rank_id = r.id WHERE u.id = ?");
+        $stmt->execute([$_SESSION['user_id']]);
+        $user = $stmt->fetch();
+
+        View::render('admin/edit_event.twig', [
+            'title' => 'Editar Evento - ' . $guild['name'],
+            'guild' => $guild,
+            'user' => $user,
+            'username' => $_SESSION['username'],
+            'event' => $event,
+        ]);
+    }
+
+    /**
+     * Atualiza um evento
+     */
+    public function updateEvent(string $guildSlug, string $eventId): void
+    {
+        if (!isset($_SESSION['user_id']) || !isset($_SESSION['guild_slug']) || $_SESSION['guild_slug'] !== $guildSlug) {
+            header('Location: /' . $guildSlug . '/login');
+            exit;
+        }
+
+        if ($_SESSION['role'] !== 'admin') {
+            header('Location: /' . $guildSlug . '/dashboard');
+            exit;
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: /' . $guildSlug . '/admin/eventos');
+            exit;
+        }
+
+        $db = Database::getConnection();
+        $stmt = $db->prepare("SELECT * FROM guilds WHERE slug = ?");
+        $stmt->execute([$guildSlug]);
+        $guild = $stmt->fetch();
+
+        if (!$guild) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Guilda não encontrada']);
+            return;
+        }
+
+        $eventIdInt = (int)$eventId;
+        $stmt = $db->prepare("SELECT * FROM events WHERE id = ? AND guild_id = ?");
+        $stmt->execute([$eventIdInt, $guild['id']]);
+        $event = $stmt->fetch();
+
+        if (!$event) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Evento não encontrado']);
+            return;
+        }
+
+        $title = trim($_POST['title'] ?? '');
+        $description = trim($_POST['description'] ?? '');
+        $type = trim($_POST['type'] ?? 'treino');
+        $eventDate = trim($_POST['event_date'] ?? '');
+        $eventTime = trim($_POST['event_time'] ?? '');
+        $status = trim($_POST['status'] ?? 'scheduled');
+        $map = trim($_POST['map'] ?? '');
+        $maxParticipantsInput = trim($_POST['max_participants'] ?? '');
+        $maxParticipants = null;
+        if (!empty($maxParticipantsInput) && is_numeric($maxParticipantsInput)) {
+            $maxParticipants = (int)$maxParticipantsInput;
+            if ($maxParticipants < 0) {
+                $maxParticipants = null;
+            }
+        }
+
+        if (empty($title) || empty($eventDate)) {
+            header('Location: /' . $guildSlug . '/admin/eventos/' . $eventId . '/edit?error=Título e data são obrigatórios');
+            exit;
+        }
+
+        $validTypes = ['camp_4v4', 'camp_battle_royale', 'treino', 'torneio', 'guerra'];
+        if (!in_array($type, $validTypes)) {
+            $type = 'treino';
+        }
+
+        $validStatuses = ['scheduled', 'open', 'closed', 'finished', 'cancelled'];
+        if (!in_array($status, $validStatuses)) {
+            $status = 'scheduled';
+        }
+
+        // Combina data e hora
+        $eventDateTime = $eventDate;
+        if (!empty($eventTime)) {
+            $eventDateTime .= ' ' . $eventTime;
+        } else {
+            $eventDateTime .= ' 20:00:00';
+        }
+
+        // Valida apenas o formato da data (não bloqueia eventos no passado - eles simplesmente não aparecerão para players)
+        try {
+            $eventDateObj = new \DateTime($eventDateTime);
+        } catch (\Exception $e) {
+            header('Location: /' . $guildSlug . '/admin/eventos/' . $eventId . '/edit?error=Data ou hora inválida');
+            exit;
+        }
+
+        $stmt = $db->prepare("UPDATE events SET type = ?, title = ?, description = ?, event_date = ?, status = ?, map = ?, max_participants = ? WHERE id = ? AND guild_id = ?");
+        $result = $stmt->execute([$type, $title, $description, $eventDateTime, $status, $map ?: null, $maxParticipants, $eventIdInt, $guild['id']]);
+
+        if ($result) {
+            header('Location: /' . $guildSlug . '/admin/eventos?success=Evento atualizado com sucesso!');
+        } else {
+            header('Location: /' . $guildSlug . '/admin/eventos/' . $eventId . '/edit?error=Erro ao atualizar evento');
+        }
+        exit;
+    }
+
+    /**
+     * Deleta um evento
+     */
+    public function deleteEvent(string $guildSlug, string $eventId): void
+    {
+        if (!isset($_SESSION['user_id']) || !isset($_SESSION['guild_slug']) || $_SESSION['guild_slug'] !== $guildSlug) {
+            header('Location: /' . $guildSlug . '/login');
+            exit;
+        }
+
+        if ($_SESSION['role'] !== 'admin') {
+            header('Location: /' . $guildSlug . '/dashboard');
+            exit;
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: /' . $guildSlug . '/admin/eventos');
+            exit;
+        }
+
+        $db = Database::getConnection();
+        $stmt = $db->prepare("SELECT * FROM guilds WHERE slug = ?");
+        $stmt->execute([$guildSlug]);
+        $guild = $stmt->fetch();
+
+        if (!$guild) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Guilda não encontrada']);
+            return;
+        }
+
+        $eventIdInt = (int)$eventId;
+        $stmt = $db->prepare("SELECT * FROM events WHERE id = ? AND guild_id = ?");
+        $stmt->execute([$eventIdInt, $guild['id']]);
+        $event = $stmt->fetch();
+
+        if (!$event) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Evento não encontrado']);
+            return;
+        }
+
+        $stmt = $db->prepare("DELETE FROM events WHERE id = ? AND guild_id = ?");
+        $result = $stmt->execute([$eventIdInt, $guild['id']]);
+
+        if ($result) {
+            header('Location: /' . $guildSlug . '/admin/eventos?success=Evento excluído com sucesso!');
+        } else {
+            header('Location: /' . $guildSlug . '/admin/eventos?error=Erro ao excluir evento');
+        }
+        exit;
+    }
+
+    /**
+     * Exibe inscrições de um evento
+     */
+    public function eventRegistrations(string $guildSlug, string $eventId): void
+    {
+        if (!isset($_SESSION['user_id']) || !isset($_SESSION['guild_slug']) || $_SESSION['guild_slug'] !== $guildSlug) {
+            header('Location: /' . $guildSlug . '/login');
+            exit;
+        }
+
+        if ($_SESSION['role'] !== 'admin') {
+            header('Location: /' . $guildSlug . '/dashboard');
+            exit;
+        }
+
+        $db = Database::getConnection();
+        $stmt = $db->prepare("SELECT * FROM guilds WHERE slug = ?");
+        $stmt->execute([$guildSlug]);
+        $guild = $stmt->fetch();
+
+        if (!$guild) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Guilda não encontrada']);
+            return;
+        }
+
+        $eventIdInt = (int)$eventId;
+        $stmt = $db->prepare("SELECT * FROM events WHERE id = ? AND guild_id = ?");
+        $stmt->execute([$eventIdInt, $guild['id']]);
+        $event = $stmt->fetch();
+
+        if (!$event) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Evento não encontrado']);
+            return;
+        }
+
+        // Busca todas as inscrições do evento
+        $stmt = $db->prepare("
+            SELECT er.*, u.username, u.game_nick, u.avatar_path
+            FROM event_registrations er
+            LEFT JOIN users u ON er.user_id = u.id
+            WHERE er.event_id = ?
+            ORDER BY er.registered_at DESC
+        ");
+        $stmt->execute([$eventIdInt]);
+        $registrations = $stmt->fetchAll();
+
+        $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color FROM users u LEFT JOIN ranks r ON u.rank_id = r.id WHERE u.id = ?");
+        $stmt->execute([$_SESSION['user_id']]);
+        $user = $stmt->fetch();
+
+        View::render('admin/event_registrations.twig', [
+            'title' => 'Inscrições - ' . $event['title'],
+            'guild' => $guild,
+            'user' => $user,
+            'username' => $_SESSION['username'],
+            'event' => $event,
+            'registrations' => $registrations,
+        ]);
+    }
+
+    /**
+     * Exibe a página de gerenciamento de lines
+     */
+    public function lines(string $guildSlug): void
+    {
+        if (!isset($_SESSION['user_id']) || !isset($_SESSION['guild_slug']) || $_SESSION['guild_slug'] !== $guildSlug) {
+            header('Location: /' . $guildSlug . '/login');
+            exit;
+        }
+
+        if ($_SESSION['role'] !== 'admin') {
+            header('Location: /' . $guildSlug . '/dashboard');
+            exit;
+        }
+
+        $db = Database::getConnection();
+        
+        $stmt = $db->prepare("SELECT * FROM guilds WHERE slug = ?");
+        $stmt->execute([$guildSlug]);
+        $guild = $stmt->fetch();
+
+        if (!$guild) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Guilda não encontrada']);
+            return;
+        }
+
+        // Busca todas as lines da guilda
+        $stmt = $db->prepare("
+            SELECT l.*, u.username as creator_name, 
+                   COUNT(DISTINCT lm.id) as member_count,
+                   COUNT(DISTINCT lv.id) as victory_count
+            FROM `lines` l
+            LEFT JOIN users u ON l.created_by = u.id
+            LEFT JOIN line_members lm ON l.id = lm.line_id
+            LEFT JOIN line_victories lv ON l.id = lv.line_id
+            WHERE l.guild_id = ?
+            GROUP BY l.id
+            ORDER BY l.points DESC, l.victories DESC, l.name ASC
+        ");
+        $stmt->execute([$guild['id']]);
+        $lines = $stmt->fetchAll();
+
+        // Para cada line, busca os membros e adiciona informações de patente
+        foreach ($lines as &$line) {
+            $stmt = $db->prepare("
+                SELECT lm.*, u.username, u.game_nick, u.avatar_path, u.created_at as user_joined
+                FROM line_members lm
+                LEFT JOIN users u ON lm.user_id = u.id
+                WHERE lm.line_id = ?
+                ORDER BY lm.position_order ASC, lm.created_at ASC
+            ");
+            $stmt->execute([$line['id']]);
+            $line['members'] = $stmt->fetchAll();
+            
+            // Adiciona nome da patente processado
+            $line['rank_name'] = \App\Controllers\LineController::getRankName($line['rank'] ?? 'ferro');
+        }
+
+        // Busca eventos de camps que ainda não tiveram pontuação atribuída
+        $stmt = $db->prepare("
+            SELECT e.*, 
+                   COUNT(DISTINCT er.id) as registration_count,
+                   COUNT(DISTINCT lv.id) as scored_count
+            FROM events e
+            LEFT JOIN event_registrations er ON e.id = er.event_id
+            LEFT JOIN line_victories lv ON e.id = lv.event_id
+            WHERE e.guild_id = ? 
+            AND e.type IN ('camp_4v4', 'camp_battle_royale')
+            AND e.status IN ('finished', 'closed')
+            GROUP BY e.id
+            HAVING scored_count = 0 OR scored_count < registration_count
+            ORDER BY e.event_date DESC
+        ");
+        $stmt->execute([$guild['id']]);
+        $pendingEvents = $stmt->fetchAll();
+
+        $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color FROM users u LEFT JOIN ranks r ON u.rank_id = r.id WHERE u.id = ?");
+        $stmt->execute([$_SESSION['user_id']]);
+        $user = $stmt->fetch();
+
+        View::render('admin/lines.twig', [
+            'title' => 'Gerenciar Lines - ' . $guild['name'],
+            'guild' => $guild,
+            'user' => $user,
+            'username' => $_SESSION['username'],
+            'lines' => $lines,
+            'pendingEvents' => $pendingEvents,
+            'rankColors' => \App\Controllers\LineController::getRankColors(),
+            'success' => isset($_GET['success']) ? urldecode($_GET['success']) : null,
+            'error' => isset($_GET['error']) ? urldecode($_GET['error']) : null,
+        ]);
+    }
+
+    /**
+     * Atribui pontuação a uma line vencedora de um camp
+     */
+    public function awardLineVictory(string $guildSlug): void
+    {
+        if (!isset($_SESSION['user_id']) || !isset($_SESSION['guild_slug']) || $_SESSION['guild_slug'] !== $guildSlug) {
+            header('Location: /' . $guildSlug . '/login');
+            exit;
+        }
+
+        if ($_SESSION['role'] !== 'admin') {
+            header('Location: /' . $guildSlug . '/dashboard');
+            exit;
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: /' . $guildSlug . '/admin/lines');
+            exit;
+        }
+
+        $db = Database::getConnection();
+        
+        $stmt = $db->prepare("SELECT * FROM guilds WHERE slug = ?");
+        $stmt->execute([$guildSlug]);
+        $guild = $stmt->fetch();
+
+        if (!$guild) {
+            http_response_code(404);
+            View::render('errors/404.twig', ['title' => 'Guilda não encontrada']);
+            return;
+        }
+
+        $lineId = (int)($_POST['line_id'] ?? 0);
+        $eventId = (int)($_POST['event_id'] ?? 0);
+        $points = (int)($_POST['points'] ?? 0);
+
+        if ($lineId <= 0 || $eventId <= 0 || $points <= 0) {
+            header('Location: /' . $guildSlug . '/admin/lines?error=Dados inválidos');
+            exit;
+        }
+
+        // Verifica se a line pertence à guilda
+        $stmt = $db->prepare("SELECT id FROM `lines` WHERE id = ? AND guild_id = ?");
+        $stmt->execute([$lineId, $guild['id']]);
+        if (!$stmt->fetch()) {
+            header('Location: /' . $guildSlug . '/admin/lines?error=Line não encontrada');
+            exit;
+        }
+
+        // Verifica se o evento pertence à guilda e é um camp
+        $stmt = $db->prepare("SELECT id FROM events WHERE id = ? AND guild_id = ? AND type IN ('camp_4v4', 'camp_battle_royale')");
+        $stmt->execute([$eventId, $guild['id']]);
+        if (!$stmt->fetch()) {
+            header('Location: /' . $guildSlug . '/admin/lines?error=Evento não encontrado ou não é um camp');
+            exit;
+        }
+
+        // Verifica se já foi atribuída pontuação para este evento e line
+        $stmt = $db->prepare("SELECT id FROM line_victories WHERE line_id = ? AND event_id = ?");
+        $stmt->execute([$lineId, $eventId]);
+        if ($stmt->fetch()) {
+            header('Location: /' . $guildSlug . '/admin/lines?error=Esta line já recebeu pontuação para este evento');
+            exit;
+        }
+
+        try {
+            $db->beginTransaction();
+
+            // Adiciona a vitória
+            $stmt = $db->prepare("INSERT INTO line_victories (line_id, event_id, points_awarded, awarded_by) VALUES (?, ?, ?, ?)");
+            $stmt->execute([$lineId, $eventId, $points, $_SESSION['user_id']]);
+
+            // Atualiza pontos, vitórias e troféus da line
+            $stmt = $db->prepare("UPDATE `lines` SET points = points + ?, victories = victories + 1, trophies = trophies + 1 WHERE id = ?");
+            $stmt->execute([$points, $lineId]);
+
+            // Recalcula e atualiza a patente baseada nos pontos
+            $stmt = $db->prepare("SELECT points FROM `lines` WHERE id = ?");
+            $stmt->execute([$lineId]);
+            $lineData = $stmt->fetch();
+            $newRank = \App\Controllers\LineController::calculateRank($lineData['points']);
+
+            $stmt = $db->prepare("UPDATE `lines` SET rank = ? WHERE id = ?");
+            $stmt->execute([$newRank, $lineId]);
+
+            $db->commit();
+
+            header('Location: /' . $guildSlug . '/admin/lines?success=Pontuação atribuída com sucesso! A line subiu para a patente ' . \App\Controllers\LineController::getRankName($newRank));
+        } catch (\Exception $e) {
+            $db->rollBack();
+            error_log("Erro ao atribuir vitória: " . $e->getMessage());
+            header('Location: /' . $guildSlug . '/admin/lines?error=Erro ao atribuir pontuação');
+        }
+        exit;
     }
 }

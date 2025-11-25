@@ -1,0 +1,148 @@
+{% extends "layouts/dashboard.twig" %}
+
+{% set user = {'role': 'admin', 'username': username} %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+    <div class="mb-6">
+        <h1 class="text-3xl font-bold">Criar Novo Evento</h1>
+        <p class="text-gray-400 mt-1">Crie um evento para a guilda</p>
+    </div>
+
+    {% if error %}
+    <div class="mb-4 bg-red-900/50 border border-red-700 rounded-lg p-4">
+        <p class="text-red-200">❌ {{ error }}</p>
+    </div>
+    {% endif %}
+
+    <div class="bg-gray-800 rounded-lg border border-gray-700 p-6">
+        <form action="/{{ guild.slug }}/admin/eventos/create" method="POST" class="space-y-6">
+            <div>
+                <label class="block text-sm font-medium text-gray-300 mb-2">
+                    Título <span class="text-red-400">*</span>
+                </label>
+                <input 
+                    type="text" 
+                    name="title" 
+                    required
+                    maxlength="200"
+                    placeholder="Ex: Torneio Semanal"
+                    class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 text-white"
+                >
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-300 mb-2">
+                    Tipo de Evento
+                </label>
+                <select 
+                    name="type" 
+                    class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 text-white"
+                >
+                    <option value="treino">Treino</option>
+                    <option value="camp_4v4">Camp 4v4</option>
+                    <option value="camp_battle_royale">Camp Battle Royale</option>
+                    <option value="torneio">Torneio</option>
+                    <option value="guerra">Guerra</option>
+                </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-2">
+                        Data <span class="text-red-400">*</span>
+                    </label>
+                    <input 
+                        type="date" 
+                        name="event_date" 
+                        required
+                        class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 text-white"
+                    >
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-2">
+                        Hora
+                    </label>
+                    <input 
+                        type="time" 
+                        name="event_time" 
+                        class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 text-white"
+                    >
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-300 mb-2">
+                    Status
+                </label>
+                <select 
+                    name="status" 
+                    class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 text-white"
+                >
+                    <option value="scheduled">Agendado</option>
+                    <option value="open">Aberto</option>
+                    <option value="closed">Fechado</option>
+                    <option value="finished">Finalizado</option>
+                    <option value="cancelled">Cancelado</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-300 mb-2">
+                    Descrição
+                </label>
+                <textarea 
+                    name="description" 
+                    rows="5"
+                    placeholder="Detalhes do evento..."
+                    class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 text-white resize-none"
+                ></textarea>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-2">
+                        Mapa
+                    </label>
+                    <input 
+                        type="text" 
+                        name="map" 
+                        placeholder="Ex: Bermuda"
+                        class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 text-white"
+                    >
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-2">
+                        Máximo de Participantes
+                    </label>
+                    <input 
+                        type="number" 
+                        name="max_participants" 
+                        min="0"
+                        placeholder="0 = ilimitado"
+                        class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 text-white"
+                    >
+                </div>
+            </div>
+
+            <div class="flex gap-4 pt-4 border-t border-gray-700">
+                <button 
+                    type="submit"
+                    class="flex-1 bg-green-600 hover:bg-green-700 text-white font-semibold py-3 px-4 rounded-lg transition-colors"
+                >
+                    Criar Evento
+                </button>
+                <a 
+                    href="/{{ guild.slug }}/admin/eventos"
+                    class="px-6 py-3 bg-gray-700 hover:bg-gray-600 text-white font-semibold rounded-lg transition-colors"
+                >
+                    Cancelar
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+

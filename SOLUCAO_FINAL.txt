@@ -1,0 +1,51 @@
+╔═══════════════════════════════════════════════════════════╗
+║  🔧 SOLUÇÃO FINAL - PERMISSÕES DO GIT                    ║
+╚═══════════════════════════════════════════════════════════╝
+
+O problema: O diretório .git pertence ao usuário 82:82 (www-data)
+mas você é watson (1000), então não consegue escrever.
+
+SOLUÇÃO 1 - Via Docker (mais fácil):
+Execute este comando:
+
+docker compose exec app chown -R 1000:1000 /var/www/html/.git
+
+SOLUÇÃO 2 - No HOST (precisa sudo):
+Execute este comando:
+
+sudo chown -R watson:watson /home/watson/cold_blood_system/.git
+
+Depois ajuste permissões:
+chmod -R 755 /home/watson/cold_blood_system/.git
+rm -f /home/watson/cold_blood_system/.git/index.lock
+
+TESTE:
+cd /home/watson/cold_blood_system
+git status
+
+Se funcionar, você verá a lista de arquivos modificados! ✅
+
+╔═══════════════════════════════════════════════════════════╗
+║  📝 DEPOIS DE FUNCIONAR - PRIMEIRO COMMIT                 ║
+╚═══════════════════════════════════════════════════════════╝
+
+git add .
+git commit -m "Sistema completo: eventos, avisos, lines, WebSocket"
+git log --oneline
+
+╔═══════════════════════════════════════════════════════════╗
+║  ⚠️  SE AINDA NÃO FUNCIONAR                              ║
+╚═══════════════════════════════════════════════════════════╝
+
+1. Verificar dono atual:
+   ls -la /home/watson/cold_blood_system/.git | head -3
+
+2. Verificar seu usuário:
+   id
+
+3. Se o dono não for 'watson', execute novamente:
+   sudo chown -R watson:watson /home/watson/cold_blood_system/.git
+
+4. Verificar processos Git:
+   ps aux | grep git
+   (se houver, mate-os: kill <PID>)

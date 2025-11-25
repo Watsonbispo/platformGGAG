@@ -1,0 +1,28 @@
+╔═══════════════════════════════════════════════════════════╗
+║  🔓 CORRIGIR PERMISSÕES DO GIT - COMANDOS                ║
+╚═══════════════════════════════════════════════════════════╝
+
+Execute estes comandos no terminal (precisa de senha sudo):
+
+1. Corrigir dono do .git:
+   sudo chown -R watson:watson /home/watson/cold_blood_system/.git
+
+2. Ajustar permissões:
+   chmod -R 755 /home/watson/cold_blood_system/.git
+
+3. Remover lock file (se existir):
+   rm -f /home/watson/cold_blood_system/.git/index.lock
+
+4. Testar:
+   cd /home/watson/cold_blood_system
+   git status
+
+Se não der erro, está funcionando! ✅
+
+╔═══════════════════════════════════════════════════════════╗
+║  📝 DEPOIS DE CORRIGIR - FAZER PRIMEIRO COMMIT            ║
+╚═══════════════════════════════════════════════════════════╝
+
+git add .
+git commit -m "Sistema funcional completo"
+git log --oneline

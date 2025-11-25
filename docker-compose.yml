@@ -16,6 +16,7 @@ services:
       - ./docker/supervisor/supervisord.conf:/etc/supervisor/conf.d/supervisord.conf
     ports:
       - "8000:80"
+      - "8080:8080"
     environment:
       - DB_HOST=db
       - DB_NAME=${DB_NAME:-cold_blood_system}

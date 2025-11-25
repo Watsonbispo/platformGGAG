@@ -39,6 +39,7 @@ class View
 
         // Adiciona variáveis globais
         self::$twig->addGlobal('app_url', Config::get('app.url'));
+        self::$twig->addGlobal('session_id', session_id() ?: '');
         
         // Adiciona unreadNotifications global se estiver na sessão
         $unreadCount = 0;
@@ -65,8 +66,14 @@ class View
                         $result = $stmt->fetch();
                         $unreadCount += $result ? (int)$result['count'] : 0;
                     } else {
-                        // Para membro, busca apenas notificações pessoais
-                        $stmt = $db->prepare("SELECT COUNT(*) as count FROM notifications WHERE guild_id = ? AND (user_id = ? OR user_id IS NULL) AND is_read = 0");
+                        // Para membro, busca notificações pessoais + globais (user_id IS NULL)
+                        $stmt = $db->prepare("
+                            SELECT COUNT(*) as count 
+                            FROM notifications 
+                            WHERE guild_id = ? 
+                            AND (user_id = ? OR user_id IS NULL) 
+                            AND is_read = 0
+                        ");
                         $stmt->execute([$guild['id'], $_SESSION['user_id']]);
                         $result = $stmt->fetch();
                         $unreadCount = $result ? (int)$result['count'] : 0;

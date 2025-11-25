@@ -24,15 +24,23 @@
                 <div class="flex flex-col md:flex-row gap-8 items-start md:items-end">
                     <!-- Avatar -->
                     <div class="relative">
+                        {% set userStatus = profileUser.user_status ?? 'disponivel' %}
+                        {% set statusColor = userStatus == 'online' or userStatus == 'disponivel' ? '#10B981' : (userStatus == 'ocupado' ? '#F59E0B' : '#EF4444') %}
+                        {% set statusText = userStatus == 'online' ? 'Online' : (userStatus == 'disponivel' ? 'Disponível' : (userStatus == 'ocupado' ? 'Ocupado' : 'Em Reunião')) %}
                         {% if profileUser.avatar_path %}
-                        <img src="{{ profileUser.avatar_path }}" alt="{{ profileUser.username }}" class="w-40 h-40 rounded-full object-cover border-4 border-gray-800 shadow-2xl ring-4 ring-gray-700">
+                        <div class="relative">
+                            <img src="{{ profileUser.avatar_path }}" alt="{{ profileUser.username }}" class="w-40 h-40 rounded-full object-cover border-4 border-gray-800 shadow-2xl" style="box-shadow: 0 0 0 4px {{ statusColor }}, 0 0 0 8px rgba(0,0,0,0.3);">
+                        </div>
                         {% else %}
-                        <div class="w-40 h-40 rounded-full bg-gradient-to-br from-gray-700 to-gray-800 flex items-center justify-center border-4 border-gray-800 shadow-2xl ring-4 ring-gray-700">
+                        <div class="w-40 h-40 rounded-full bg-gradient-to-br from-gray-700 to-gray-800 flex items-center justify-center border-4 border-gray-800 shadow-2xl" style="box-shadow: 0 0 0 4px {{ statusColor }}, 0 0 0 8px rgba(0,0,0,0.3);">
                             <span class="text-6xl font-bold text-gray-300">{{ profileUser.username|slice(0, 1)|upper }}</span>
                         </div>
                         {% endif %}
+                        <div class="absolute -bottom-1 left-1/2 transform -translate-x-1/2 px-3 py-1 rounded-full text-xs font-semibold shadow-lg" style="background-color: {{ statusColor }}; color: white;">
+                            {{ statusText }}
+                        </div>
                         {% if profileUser.rank_name %}
-                        <div class="absolute -bottom-3 left-1/2 transform -translate-x-1/2 px-4 py-1.5 rounded-full text-sm font-bold shadow-xl" style="background-color: {{ profileUser.rank_color }}; color: white;">
+                        <div class="absolute -bottom-8 left-1/2 transform -translate-x-1/2 px-4 py-1.5 rounded-full text-sm font-bold shadow-xl" style="background-color: {{ profileUser.rank_color }}; color: white;">
                             {{ profileUser.rank_name }}
                         </div>
                         {% endif %}
@@ -80,13 +88,20 @@
                             
                             <!-- Line -->
                             {% if profileUser.line_name %}
+                            {% set lineRankColor = profileUser.line_rank ? (profileUser.line_rank == 'ferro' ? '#C0C0C0' : (profileUser.line_rank == 'bronze' ? '#CD7F32' : (profileUser.line_rank == 'prata' ? '#E8E8E8' : (profileUser.line_rank == 'ouro' ? '#FFD700' : (profileUser.line_rank == 'ouro_diamante' ? '#FFA500' : (profileUser.line_rank == 'diamante_forja' ? '#9370DB' : (profileUser.line_rank == 'diamante' ? '#8B00FF' : '#50C878'))))))) : '#3B82F6' %}
+                            {% set lineRankName = profileUser.line_rank ? (profileUser.line_rank == 'ferro' ? 'Ferro' : (profileUser.line_rank == 'bronze' ? 'Bronze' : (profileUser.line_rank == 'prata' ? 'Prata' : (profileUser.line_rank == 'ouro' ? 'Ouro' : (profileUser.line_rank == 'ouro_diamante' ? 'Ouro Diamante' : (profileUser.line_rank == 'diamante_forja' ? 'Diamante em Forja' : (profileUser.line_rank == 'diamante' ? 'Diamante' : 'Esmeralda do Orgulho'))))))) : '' %}
                             <div class="bg-gray-700/50 rounded-lg p-4 border border-gray-600">
                                 <p class="text-gray-400 text-sm mb-2">Line</p>
-                                <div class="flex items-center gap-3 px-4 py-2 rounded-lg bg-gray-800/50 border-2" style="border-color: {{ profileUser.line_color ?? '#3B82F6' }};">
+                                <div class="flex items-center gap-3 px-4 py-2 rounded-lg bg-gray-800/50 border-2" style="border-color: {{ lineRankColor }};">
                                     {% if profileUser.line_logo %}
                                     <img src="{{ profileUser.line_logo }}" alt="{{ profileUser.line_name }}" class="w-8 h-8 object-contain">
                                     {% endif %}
-                                    <span class="text-lg font-bold" style="color: {{ profileUser.line_color ?? '#3B82F6' }};">{{ profileUser.line_name }}</span>
+                                    <div class="flex-1">
+                                        <span class="text-lg font-bold block" style="color: {{ lineRankColor }};">{{ profileUser.line_name }}</span>
+                                        {% if lineRankName %}
+                                        <span class="text-xs font-semibold" style="color: {{ lineRankColor }};">{{ lineRankName }}</span>
+                                        {% endif %}
+                                    </div>
                                 </div>
                             </div>
                             {% endif %}

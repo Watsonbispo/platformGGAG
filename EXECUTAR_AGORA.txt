@@ -1,0 +1,36 @@
+╔═══════════════════════════════════════════════════════════╗
+║  🔓 REMOVER CADEADO DA PASTA - COMANDO FINAL             ║
+╚═══════════════════════════════════════════════════════════╝
+
+O cadeado aparece porque a pasta pertence ao usuário 82:82 (www-data)
+mas você é watson (1000).
+
+═══════════════════════════════════════════════════════════
+
+📋 COPIE E COLE ESTE COMANDO COMPLETO NO TERMINAL:
+
+sudo chown -R watson:watson /home/watson/cold_blood_system && chmod -R 755 /home/watson/cold_blood_system && chmod -R 777 /home/watson/cold_blood_system/storage
+
+═══════════════════════════════════════════════════════════
+
+Este comando vai:
+✅ Mudar o dono de TODA a pasta para watson:watson
+✅ Ajustar permissões para 755 (leitura/execução para todos, escrita para dono)
+✅ Dar permissão total (777) na pasta storage (logs, cache, sessões)
+
+═══════════════════════════════════════════════════════════
+
+DEPOIS DE EXECUTAR:
+
+1. O cadeado deve sumir do gerenciador de arquivos
+2. Teste o Git:
+   cd /home/watson/cold_blood_system
+   git status
+
+3. Se funcionar, está tudo certo! ✅
+
+═══════════════════════════════════════════════════════════
+
+⚠️  Se pedir senha sudo, digite sua senha de usuário.
+
+═══════════════════════════════════════════════════════════

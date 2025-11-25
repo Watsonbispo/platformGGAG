@@ -27,18 +27,31 @@ class ProfileController
             return;
         }
 
-        // Verifica se a tabela lines existe antes de fazer o JOIN
+        // Verifica se a tabela lines existe e se tem os campos necessários
+        $hasLinesTable = false;
+        $hasLineFields = false;
         try {
             $checkTable = $db->query("SHOW TABLES LIKE 'lines'");
-            $hasLinesTable = $checkTable->fetch() !== false;
+            if ($checkTable->fetch()) {
+                $hasLinesTable = true;
+                // Verifica se o campo rank existe
+                $checkRank = $db->query("SHOW COLUMNS FROM `lines` LIKE 'rank'");
+                if ($checkRank->fetch()) {
+                    $hasLineFields = true;
+                }
+            }
         } catch (\Exception $e) {
             $hasLinesTable = false;
+            $hasLineFields = false;
         }
         
-        if ($hasLinesTable) {
-            $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color, l.name as line_name, l.logo_path as line_logo, l.color as line_color FROM users u LEFT JOIN ranks r ON u.rank_id = r.id LEFT JOIN `lines` l ON u.line_id = l.id WHERE u.id = ?");
+        if ($hasLinesTable && $hasLineFields) {
+            $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color, l.name as line_name, l.logo_path as line_logo, l.color as line_color, l.rank as line_rank, l.points as line_points, l.victories as line_victories, l.trophies as line_trophies FROM users u LEFT JOIN ranks r ON u.rank_id = r.id LEFT JOIN `lines` l ON u.line_id = l.id WHERE u.id = ?");
+        } elseif ($hasLinesTable) {
+            // Tabela existe mas não tem os campos novos - usa apenas campos antigos
+            $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color, l.name as line_name, l.logo_path as line_logo, l.color as line_color, NULL as line_rank, NULL as line_points, NULL as line_victories, NULL as line_trophies FROM users u LEFT JOIN ranks r ON u.rank_id = r.id LEFT JOIN `lines` l ON u.line_id = l.id WHERE u.id = ?");
         } else {
-            $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color, NULL as line_name, NULL as line_logo, NULL as line_color FROM users u LEFT JOIN ranks r ON u.rank_id = r.id WHERE u.id = ?");
+            $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color, NULL as line_name, NULL as line_logo, NULL as line_color, NULL as line_rank, NULL as line_points, NULL as line_victories, NULL as line_trophies FROM users u LEFT JOIN ranks r ON u.rank_id = r.id WHERE u.id = ?");
         }
         $stmt->execute([$_SESSION["user_id"]]);
         $user = $stmt->fetch();
@@ -99,6 +112,7 @@ class ProfileController
             $username = trim($_POST["username"] ?? "");
             $statusMessage = trim($_POST["status_message"] ?? "");
             $class = trim($_POST["class"] ?? "");
+            $userStatus = trim($_POST["user_status"] ?? "disponivel");
             $avatarPath = null;
             
             // Valida classe se fornecida
@@ -107,6 +121,12 @@ class ProfileController
                 $class = null;
             } else if (empty($class)) {
                 $class = null;
+            }
+
+            // Valida user_status
+            $validStatuses = ['online', 'disponivel', 'ocupado', 'em_reuniao'];
+            if (!in_array($userStatus, $validStatuses)) {
+                $userStatus = 'disponivel';
             }
 
             if (empty($username)) {
@@ -300,11 +320,11 @@ class ProfileController
             $statusMessageFinal = !empty($statusMessage) ? $statusMessage : null;
 
             if ($avatarPath) {
-                $stmt = $db->prepare("UPDATE users SET username = ?, status_message = ?, class = ?, avatar_path = ? WHERE id = ?");
-                $result = $stmt->execute([$username, $statusMessageFinal, $class, $avatarPath, $_SESSION["user_id"]]);
+                $stmt = $db->prepare("UPDATE users SET username = ?, status_message = ?, class = ?, user_status = ?, avatar_path = ? WHERE id = ?");
+                $result = $stmt->execute([$username, $statusMessageFinal, $class, $userStatus, $avatarPath, $_SESSION["user_id"]]);
             } else {
-                $stmt = $db->prepare("UPDATE users SET username = ?, status_message = ?, class = ? WHERE id = ?");
-                $result = $stmt->execute([$username, $statusMessageFinal, $class, $_SESSION["user_id"]]);
+                $stmt = $db->prepare("UPDATE users SET username = ?, status_message = ?, class = ?, user_status = ? WHERE id = ?");
+                $result = $stmt->execute([$username, $statusMessageFinal, $class, $userStatus, $_SESSION["user_id"]]);
             }
 
             if (!$result) {
@@ -368,18 +388,31 @@ class ProfileController
 
         $userIdInt = (int) $userId;
         
-        // Verifica se a tabela lines existe antes de fazer o JOIN
+        // Verifica se a tabela lines existe e se tem os campos necessários
+        $hasLinesTable = false;
+        $hasLineFields = false;
         try {
             $checkTable = $db->query("SHOW TABLES LIKE 'lines'");
-            $hasLinesTable = $checkTable->fetch() !== false;
+            if ($checkTable->fetch()) {
+                $hasLinesTable = true;
+                // Verifica se o campo rank existe
+                $checkRank = $db->query("SHOW COLUMNS FROM `lines` LIKE 'rank'");
+                if ($checkRank->fetch()) {
+                    $hasLineFields = true;
+                }
+            }
         } catch (\Exception $e) {
             $hasLinesTable = false;
+            $hasLineFields = false;
         }
         
-        if ($hasLinesTable) {
-            $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color, l.name as line_name, l.logo_path as line_logo, l.color as line_color FROM users u LEFT JOIN ranks r ON u.rank_id = r.id LEFT JOIN `lines` l ON u.line_id = l.id WHERE u.id = ? AND u.guild_id = ?");
+        if ($hasLinesTable && $hasLineFields) {
+            $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color, l.name as line_name, l.logo_path as line_logo, l.color as line_color, l.rank as line_rank, l.points as line_points, l.victories as line_victories, l.trophies as line_trophies FROM users u LEFT JOIN ranks r ON u.rank_id = r.id LEFT JOIN `lines` l ON u.line_id = l.id WHERE u.id = ? AND u.guild_id = ?");
+        } elseif ($hasLinesTable) {
+            // Tabela existe mas não tem os campos novos - usa apenas campos antigos
+            $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color, l.name as line_name, l.logo_path as line_logo, l.color as line_color, NULL as line_rank, NULL as line_points, NULL as line_victories, NULL as line_trophies FROM users u LEFT JOIN ranks r ON u.rank_id = r.id LEFT JOIN `lines` l ON u.line_id = l.id WHERE u.id = ? AND u.guild_id = ?");
         } else {
-            $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color, NULL as line_name, NULL as line_logo, NULL as line_color FROM users u LEFT JOIN ranks r ON u.rank_id = r.id WHERE u.id = ? AND u.guild_id = ?");
+            $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color, NULL as line_name, NULL as line_logo, NULL as line_color, NULL as line_rank, NULL as line_points, NULL as line_victories, NULL as line_trophies FROM users u LEFT JOIN ranks r ON u.rank_id = r.id WHERE u.id = ? AND u.guild_id = ?");
         }
         $stmt->execute([$userIdInt, $guild["id"]]);
         $profileUser = $stmt->fetch();

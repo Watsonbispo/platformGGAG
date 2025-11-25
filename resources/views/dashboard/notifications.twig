@@ -15,10 +15,13 @@
     </div>
     {% endif %}
 
-    {% if notifications|length == 0 %}
+    {% if not notifications or notifications|length == 0 %}
     <div class="bg-gray-800 rounded-lg border border-gray-700 p-12 text-center">
         <p class="text-gray-400 text-lg">Nenhuma notificação</p>
         <p class="text-gray-500 text-sm mt-2">Você não possui notificações no momento</p>
+        {% if unreadNotifications > 0 %}
+        <p class="text-yellow-400 text-sm mt-2">⚠️ Contador mostra {{ unreadNotifications }} notificação(ões) não lida(s), mas nenhuma foi encontrada.</p>
+        {% endif %}
     </div>
     {% else %}
     <div class="space-y-4">

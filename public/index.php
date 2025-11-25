@@ -25,6 +25,8 @@ if (($_ENV['APP_ENV'] ?? 'development') === 'development') {
     ini_set('display_errors', '1');
     ini_set('display_startup_errors', '1');
     error_reporting(E_ALL);
+    ini_set('log_errors', '1');
+    ini_set('error_log', ROOT_PATH . '/storage/logs/error.log');
 }
 
 // Inicia a sessão com configurações seguras

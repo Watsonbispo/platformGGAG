@@ -22,7 +22,7 @@
     {% endif %}
 
     <div class="bg-gray-800 rounded-lg border border-gray-700 p-6">
-        <form action="/{{ guild.slug }}/profile/update" method="POST" enctype="multipart/form-data" class="space-y-6">
+        <form id="profile-form" action="/{{ guild.slug }}/profile/update" method="POST" enctype="multipart/form-data" class="space-y-6">
             <div>
                 <label class="block text-sm font-medium text-gray-300 mb-2">
                     Foto de Perfil
@@ -164,7 +164,23 @@
 
             <div>
                 <label class="block text-sm font-medium text-gray-300 mb-2">
-                    Status
+                    Status de Disponibilidade
+                </label>
+                <select 
+                    name="user_status" 
+                    class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-white"
+                >
+                    <option value="disponivel" {% if (user.user_status ?? 'disponivel') == 'disponivel' %}selected{% endif %}>🟢 Disponível</option>
+                    <option value="online" {% if (user.user_status ?? 'disponivel') == 'online' %}selected{% endif %}>🟢 Online</option>
+                    <option value="ocupado" {% if (user.user_status ?? 'disponivel') == 'ocupado' %}selected{% endif %}>🟡 Ocupado</option>
+                    <option value="em_reuniao" {% if (user.user_status ?? 'disponivel') == 'em_reuniao' %}selected{% endif %}>🔴 Em Reunião</option>
+                </select>
+                <p class="text-xs text-gray-500 mt-2">Seu status de disponibilidade será exibido no seu avatar.</p>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-300 mb-2">
+                    Mensagem de Status
                 </label>
                 <input 
                     type="text" 
@@ -174,7 +190,7 @@
                     maxlength="200"
                     class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-white"
                 >
-                <p class="text-xs text-gray-500 mt-2">Máximo de 200 caracteres. Este status será visível para todos os membros da guilda.</p>
+                <p class="text-xs text-gray-500 mt-2">Máximo de 200 caracteres. Esta mensagem será visível para todos os membros da guilda.</p>
             </div>
 
             <div>
@@ -194,86 +210,10 @@
                 <p class="text-xs text-gray-500 mt-2">Escolha sua classe de combate. Esta informação será visível no seu perfil.</p>
             </div>
 
-            <div class="border-t border-gray-700 pt-6">
-                <h3 class="text-lg font-semibold mb-4">Nickname do Jogo</h3>
-                
-                <div class="bg-gray-700/50 rounded-lg p-4 mb-4">
-                    <p class="text-sm text-gray-400 mb-2">Nickname Atual</p>
-                    <p class="text-lg font-medium">{{ user.game_nick }}</p>
-                </div>
-
-                {% if pendingRequest %}
-                <div class="bg-yellow-900/30 border border-yellow-700 rounded-lg p-4 mb-4">
-                    <p class="text-sm text-yellow-200 font-medium mb-2">Solicitação Pendente</p>
-                    <p class="text-sm text-gray-300">Novo nickname solicitado: <strong>{{ pendingRequest.requested_nick }}</strong></p>
-                    <p class="text-xs text-gray-400 mt-2">Aguardando aprovação do líder...</p>
-                </div>
-                {% else %}
-                <div x-data="{ showRequestForm: false }">
-                    <button 
-                        type="button"
-                        @click="showRequestForm = !showRequestForm"
-                        class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-lg transition-colors mb-4"
-                    >
-                        Solicitar Alteração de Nickname
-                    </button>
-
-                    <div x-show="showRequestForm" x-cloak class="bg-gray-700/50 rounded-lg p-4 space-y-4">
-                        <form action="/{{ guild.slug }}/nickname/request" method="POST" class="space-y-4">
-                            <div>
-                                <label class="block text-sm font-medium text-gray-300 mb-2">
-                                    Novo Nickname <span class="text-red-400">*</span>
-                                </label>
-                                <input 
-                                    type="text" 
-                                    name="requested_nick" 
-                                    value=""
-                                    required
-                                    maxlength="50"
-                                    placeholder="Digite o novo nickname do jogo"
-                                    class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-white"
-                                >
-                            </div>
-
-                            <div>
-                                <label class="block text-sm font-medium text-gray-300 mb-2">
-                                    Justificativa <span class="text-red-400">*</span>
-                                </label>
-                                <textarea 
-                                    name="justification" 
-                                    required
-                                    rows="4"
-                                    placeholder="Explique o motivo da alteração do nickname..."
-                                    maxlength="500"
-                                    class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-white resize-none"
-                                ></textarea>
-                                <p class="text-xs text-gray-500 mt-2">Máximo de 500 caracteres. Esta justificativa será enviada ao líder.</p>
-                            </div>
-
-                            <div class="flex gap-4">
-                                <button 
-                                    type="submit"
-                                    class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors"
-                                >
-                                    Enviar Solicitação
-                                </button>
-                                <button 
-                                    type="button"
-                                    @click="showRequestForm = false"
-                                    class="px-6 py-2 bg-gray-600 hover:bg-gray-500 text-white font-semibold rounded-lg transition-colors"
-                                >
-                                    Cancelar
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-                {% endif %}
-            </div>
-
             <div class="flex gap-4 pt-4">
                 <button 
                     type="submit"
+                    form="profile-form"
                     class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-lg transition-colors"
                 >
                     Salvar Alterações
@@ -286,6 +226,97 @@
                 </a>
             </div>
         </form>
+
+        <div class="border-t border-gray-700 pt-6 mt-6">
+            <h3 class="text-lg font-semibold mb-4">Nickname do Jogo</h3>
+            
+            <div class="bg-gray-700/50 rounded-lg p-4 mb-4">
+                <p class="text-sm text-gray-400 mb-2">Nickname Atual</p>
+                <p class="text-lg font-medium">{{ user.game_nick }}</p>
+            </div>
+
+            {% if pendingRequest %}
+            <div class="bg-yellow-900/30 border border-yellow-700 rounded-lg p-4 mb-4">
+                <p class="text-sm text-yellow-200 font-medium mb-2">Solicitação Pendente</p>
+                <p class="text-sm text-gray-300">Novo nickname solicitado: <strong>{{ pendingRequest.requested_nick }}</strong></p>
+                <p class="text-xs text-gray-400 mt-2">Aguardando aprovação do líder...</p>
+            </div>
+            {% else %}
+            <div x-data="{ showRequestForm: false }">
+                <button 
+                    type="button"
+                    @click="showRequestForm = !showRequestForm"
+                    class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-lg transition-colors mb-4"
+                >
+                    Solicitar Alteração de Nickname
+                </button>
+
+                <div x-show="showRequestForm" x-cloak class="bg-gray-700/50 rounded-lg p-4 space-y-4">
+                    <form action="/{{ guild.slug }}/nickname/request" method="POST" class="space-y-4" @submit.prevent="
+                        fetch($event.target.action, {
+                            method: 'POST',
+                            body: new FormData($event.target)
+                        }).then(response => {
+                            if (response.ok) {
+                                window.location.href = '/{{ guild.slug }}/profile/edit?nickname_requested=1';
+                            } else {
+                                alert('Erro ao enviar solicitação');
+                            }
+                        }).catch(error => {
+                            console.error('Erro:', error);
+                            alert('Erro ao enviar solicitação');
+                        });
+                    ">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-300 mb-2">
+                                Novo Nickname <span class="text-red-400">*</span>
+                            </label>
+                            <input 
+                                type="text" 
+                                name="requested_nick" 
+                                value=""
+                                required
+                                maxlength="50"
+                                placeholder="Digite o novo nickname do jogo"
+                                class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-white"
+                            >
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-300 mb-2">
+                                Justificativa <span class="text-red-400">*</span>
+                            </label>
+                            <textarea 
+                                name="justification" 
+                                required
+                                rows="4"
+                                placeholder="Explique o motivo da alteração do nickname..."
+                                maxlength="500"
+                                class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-white resize-none"
+                            ></textarea>
+                            <p class="text-xs text-gray-500 mt-2">Máximo de 500 caracteres. Esta justificativa será enviada ao líder.</p>
+                        </div>
+
+                        <div class="flex gap-4">
+                            <button 
+                                type="submit"
+                                class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors"
+                            >
+                                Enviar Solicitação
+                            </button>
+                            <button 
+                                type="button"
+                                @click="showRequestForm = false"
+                                class="px-6 py-2 bg-gray-600 hover:bg-gray-500 text-white font-semibold rounded-lg transition-colors"
+                            >
+                                Cancelar
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            {% endif %}
+        </div>
     </div>
 </div>
 {% endblock %}

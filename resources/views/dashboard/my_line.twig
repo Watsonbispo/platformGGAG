@@ -1,0 +1,397 @@
+{% extends "layouts/dashboard.twig" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-6" x-data="{ showLeaveWarning: false, memberToRemove: null }">
+    <div class="mb-6 flex items-center justify-between">
+        <div>
+            <h1 class="text-3xl font-bold">Minha Line</h1>
+            <p class="text-gray-400 mt-1">Gerencie sua line e acompanhe suas conquistas</p>
+        </div>
+        <a href="/{{ guild.slug }}/dashboard/my-line/invitations" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition-colors text-sm">
+            📨 Convites
+        </a>
+    </div>
+
+    {% if success is defined and success %}
+    <div class="bg-green-900/50 border border-green-700 text-green-200 px-4 py-3 rounded-lg">
+        {{ success }}
+    </div>
+    {% endif %}
+
+    {% if error is defined and error %}
+    <div class="bg-red-900/50 border border-red-700 text-red-200 px-4 py-3 rounded-lg">
+        {{ error }}
+    </div>
+    {% endif %}
+
+    {% if user.line_id %}
+        {% set rankColor = rankColors[user.line_rank] ?? '#C0C0C0' %}
+        {% set rankName = user.line_rank_name ?? 'Ferro' %}
+        
+        <!-- Card Principal da Line -->
+        <div class="bg-gradient-to-br from-gray-800 via-gray-800 to-gray-900 rounded-xl border-2 overflow-hidden shadow-2xl" style="border-color: {{ rankColor }};">
+            <div class="relative">
+                <!-- Banner com cor da patente -->
+                <div class="h-32 opacity-30" style="background: linear-gradient(135deg, {{ rankColor }}, {{ rankColor }}88);"></div>
+                
+                <div class="relative -mt-16 px-8 pb-8">
+                    <div class="flex flex-col md:flex-row gap-8 items-start md:items-end">
+                        <!-- Logo/Avatar da Line -->
+                        <div class="relative">
+                            {% if user.line_logo %}
+                            <img src="{{ user.line_logo }}" alt="{{ user.line_name }}" class="w-32 h-32 rounded-full object-cover border-4 border-gray-800 shadow-2xl" style="box-shadow: 0 0 0 4px {{ rankColor }}, 0 0 0 8px rgba(0,0,0,0.3);">
+                            {% else %}
+                            <div class="w-32 h-32 rounded-full bg-gradient-to-br from-gray-700 to-gray-800 flex items-center justify-center border-4 border-gray-800 shadow-2xl" style="box-shadow: 0 0 0 4px {{ rankColor }}, 0 0 0 8px rgba(0,0,0,0.3);">
+                                <span class="text-5xl font-bold" style="color: {{ rankColor }};">{{ user.line_name|slice(0, 1)|upper }}</span>
+                            </div>
+                            {% endif %}
+                            <div class="absolute -bottom-2 left-1/2 transform -translate-x-1/2 px-4 py-1.5 rounded-full text-xs font-bold shadow-xl" style="background-color: {{ rankColor }}; color: white;">
+                                {{ rankName }}
+                            </div>
+                        </div>
+                        
+                        <!-- Informações da Line -->
+                        <div class="flex-1">
+                            <div class="flex items-center gap-3 mb-3">
+                                <h2 class="text-4xl font-bold text-white">{{ user.line_name }}</h2>
+                            </div>
+                            {% if user.line_description %}
+                            <p class="text-gray-300 mb-6">{{ user.line_description }}</p>
+                            {% endif %}
+                            
+                            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                <!-- Pontos -->
+                                <div class="bg-gray-700/50 rounded-lg p-4 border border-gray-600">
+                                    <p class="text-gray-400 text-sm mb-1">Pontos</p>
+                                    <p class="text-2xl font-bold" style="color: {{ rankColor }};">{{ user.line_points|number_format(0, ",", ".") }}</p>
+                                </div>
+                                
+                                <!-- Vitórias -->
+                                <div class="bg-gray-700/50 rounded-lg p-4 border border-gray-600">
+                                    <p class="text-gray-400 text-sm mb-1">Vitórias</p>
+                                    <p class="text-2xl font-bold text-green-400">{{ user.line_victories }}</p>
+                                </div>
+                                
+                                <!-- Troféus -->
+                                <div class="bg-gray-700/50 rounded-lg p-4 border border-gray-600">
+                                    <p class="text-gray-400 text-sm mb-1">Troféus</p>
+                                    <p class="text-2xl font-bold text-yellow-400">🏆 {{ user.line_trophies }}</p>
+                                </div>
+                                
+                                <!-- Membros -->
+                                <div class="bg-gray-700/50 rounded-lg p-4 border border-gray-600">
+                                    <p class="text-gray-400 text-sm mb-1">Membros</p>
+                                    <p class="text-2xl font-bold text-blue-400">{{ lineMembers|length }}/5</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Membros da Line -->
+        <div class="bg-gray-800 rounded-lg border border-gray-700">
+            <div class="p-6 border-b border-gray-700">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-xl font-bold">Membros da Line</h2>
+                        <p class="text-gray-400 text-sm mt-1">
+                            {% if isCaptain %}
+                                Gerencie os membros da sua line (máximo 5)
+                            {% else %}
+                                Visualização dos membros da line
+                            {% endif %}
+                        </p>
+                    </div>
+                    {% if isCaptain %}
+                    <div class="px-3 py-1 bg-yellow-600/20 border border-yellow-600/50 rounded-full text-xs font-semibold text-yellow-400">
+                        Capitão
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="p-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+                    {% for member in lineMembers %}
+                    <div class="bg-gray-700/50 rounded-lg p-4 border border-gray-600 hover:border-gray-500 transition-colors">
+                        <div class="flex items-center gap-3 mb-2">
+                            {% if member.avatar_path %}
+                            <img src="{{ member.avatar_path }}" alt="{{ member.username }}" class="w-12 h-12 rounded-full object-cover border border-gray-600">
+                            {% else %}
+                            <div class="w-12 h-12 rounded-full bg-gray-600 flex items-center justify-center border border-gray-600">
+                                <span class="text-lg text-gray-400">{{ member.username|slice(0, 1)|upper }}</span>
+                            </div>
+                            {% endif %}
+                            <div class="flex-1">
+                                <p class="font-semibold">{{ member.username }}</p>
+                                <p class="text-sm text-gray-400">{{ member.game_nick }}</p>
+                            </div>
+                        </div>
+                        {% if member.user_id == user.id %}
+                        <div>
+                            <span class="text-xs text-blue-400 font-semibold">Você</span>
+                            {% if isCaptain %}
+                            <button 
+                                @click="showLeaveWarning = true; memberToRemove = {{ member.id }}"
+                                class="block mt-2 text-xs text-red-400 hover:text-red-300 font-semibold"
+                            >
+                                Sair da Line
+                            </button>
+                            {% endif %}
+                        </div>
+                        {% elseif isCaptain %}
+                        <form method="POST" action="/{{ guild.slug }}/dashboard/my-line/remove-member" onsubmit="return confirm('Tem certeza que deseja remover este membro? Ele terá que esperar 7 dias antes de entrar em outra line.')">
+                            <input type="hidden" name="member_id" value="{{ member.id }}">
+                            <button type="submit" class="text-xs text-red-400 hover:text-red-300 font-semibold">Remover</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+
+                {% if isCaptain and lineMembers|length < 5 %}
+                <div x-data="{ 
+                    showAddForm: false, 
+                    members: [],
+                    loading: false,
+                    selectedMember: null,
+                    async loadMembers() {
+                        this.loading = true;
+                        try {
+                            const response = await fetch('/{{ guild.slug }}/dashboard/my-line/members');
+                            const data = await response.json();
+                            if (data.members) {
+                                this.members = data.members;
+                            }
+                        } catch (error) {
+                            console.error('Erro ao carregar membros:', error);
+                        } finally {
+                            this.loading = false;
+                        }
+                    }
+                }" class="border-2 border-dashed border-gray-600 rounded-lg p-6 text-center">
+                    <button 
+                        type="button"
+                        @click="showAddForm = true; loadMembers()"
+                        class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition-colors"
+                    >
+                        + Convidar Membro
+                    </button>
+                    
+                    <div x-show="showAddForm" x-cloak class="mt-4">
+                        <div x-show="loading" class="text-center py-4">
+                            <div class="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-blue-500"></div>
+                            <p class="mt-2 text-gray-400 text-sm">Carregando membros...</p>
+                        </div>
+                        
+                        <div x-show="!loading && members.length === 0" class="text-gray-400 text-sm py-4 text-center">
+                            <p>Nenhum membro disponível para convite</p>
+                            <p class="text-xs text-gray-500 mt-1">Todos os membros já estão em uma line ou em cooldown</p>
+                        </div>
+                        
+                        <div x-show="!loading && members.length > 0" class="space-y-4">
+                            <form method="POST" action="/{{ guild.slug }}/dashboard/my-line/invite" class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-300 mb-2">
+                                        Selecione um membro da guilda para convidar
+                                    </label>
+                                    <select 
+                                        name="user_id" 
+                                        x-model="selectedMember"
+                                        required
+                                        class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-white"
+                                    >
+                                        <option value="">-- Selecione um membro --</option>
+                                        <template x-for="member in members" :key="member.id">
+                                            <option 
+                                                :value="member.id"
+                                                :disabled="member.has_pending_invitation > 0"
+                                                :class="member.has_pending_invitation > 0 ? 'bg-gray-600' : ''"
+                                                x-text="member.username + ' (' + member.game_nick + ')' + (member.has_pending_invitation > 0 ? ' - Convite já enviado' : '')"
+                                            ></option>
+                                        </template>
+                                    </select>
+                                    <p class="text-xs text-gray-400 mt-1">
+                                        Apenas membros sem line e sem cooldown aparecem na lista
+                                    </p>
+                                </div>
+                                
+                                <div class="flex gap-3">
+                                    <button 
+                                        type="submit"
+                                        :disabled="!selectedMember"
+                                        :class="selectedMember ? 'bg-blue-600 hover:bg-blue-700' : 'bg-gray-500 cursor-not-allowed'"
+                                        class="flex-1 px-6 py-3 text-white font-semibold rounded-lg transition-colors"
+                                    >
+                                        Enviar Convite
+                                    </button>
+                                    <button 
+                                        type="button"
+                                        @click="showAddForm = false; selectedMember = null"
+                                        class="px-6 py-3 bg-gray-600 hover:bg-gray-500 text-white font-semibold rounded-lg transition-colors"
+                                    >
+                                        Cancelar
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                {% elseif isCaptain %}
+                <div class="border-2 border-dashed border-gray-600 rounded-lg p-6 text-center">
+                    <p class="text-gray-400">Limite de 5 membros atingido</p>
+                </div>
+                {% endif %}
+                
+                {% if not isCaptain %}
+                <div class="border-2 border-dashed border-gray-600 rounded-lg p-6 text-center">
+                    <p class="text-gray-400">Apenas o capitão pode gerenciar os membros da line</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Histórico de Vitórias -->
+        {% if victories|length > 0 %}
+        <div class="bg-gray-800 rounded-lg border border-gray-700">
+            <div class="p-6 border-b border-gray-700">
+                <h2 class="text-xl font-bold">Histórico de Vitórias</h2>
+            </div>
+            <div class="p-6">
+                <div class="space-y-3">
+                    {% for victory in victories %}
+                    <div class="bg-gray-700/50 rounded-lg p-4 border border-gray-600 flex items-center justify-between">
+                        <div>
+                            <p class="font-semibold text-green-400">🏆 {{ victory.event_title }}</p>
+                            <p class="text-sm text-gray-400">{{ victory.event_date|date('d/m/Y H:i') }}</p>
+                            <p class="text-xs text-gray-500">Pontos atribuídos: <span class="font-semibold text-yellow-400">+{{ victory.points_awarded }}</span> por {{ victory.awarded_by_name }}</p>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    {% else %}
+        <!-- Criar Line ou Cooldown -->
+        {% if cooldownInfo %}
+        <div class="bg-yellow-900/30 border border-yellow-700 rounded-lg p-6 mb-6">
+            <div class="flex items-start gap-4">
+                <div class="text-3xl">⏰</div>
+                <div class="flex-1">
+                    <h3 class="text-xl font-bold text-yellow-400 mb-2">Período de Cooldown</h3>
+                    <p class="text-gray-300 mb-2">
+                        Você saiu de uma line recentemente e precisa aguardar antes de entrar em outra.
+                    </p>
+                    <p class="text-yellow-300 font-semibold">
+                        Tempo restante: {{ cooldownInfo.days_remaining }} dia(s)
+                    </p>
+                    <p class="text-gray-400 text-sm mt-2">
+                        Expira em: {{ cooldownInfo.expires_at|date('d/m/Y H:i') }}
+                    </p>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        
+        <!-- Criar Line -->
+        <div class="bg-gray-800 rounded-lg border border-gray-700 p-8 text-center">
+            <h2 class="text-2xl font-bold mb-4">Você ainda não possui uma Line</h2>
+            <p class="text-gray-400 mb-6">Crie sua line e comece a competir em camps internos!</p>
+            <div x-data="{ showCreateForm: false }">
+                <button 
+                    type="button"
+                    @click="showCreateForm = true"
+                    class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition-colors"
+                >
+                    Criar Minha Line
+                </button>
+                
+                <div x-show="showCreateForm" x-cloak class="mt-6 max-w-md mx-auto">
+                    <form method="POST" action="/{{ guild.slug }}/dashboard/my-line/create" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-300 mb-2">Nome da Line</label>
+                            <input 
+                                type="text" 
+                                name="line_name" 
+                                required
+                                placeholder="Ex: Line Alpha"
+                                maxlength="100"
+                                class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-white"
+                            >
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-300 mb-2">Descrição (opcional)</label>
+                            <textarea 
+                                name="line_description" 
+                                rows="3"
+                                placeholder="Descreva sua line..."
+                                class="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-white resize-none"
+                            ></textarea>
+                        </div>
+                        <div class="flex gap-4">
+                            <button 
+                                type="submit"
+                                class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors"
+                            >
+                                Criar Line
+                            </button>
+                            <button 
+                                type="button"
+                                @click="showCreateForm = false"
+                                class="px-6 py-2 bg-gray-600 hover:bg-gray-500 text-white font-semibold rounded-lg transition-colors"
+                            >
+                                Cancelar
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+    
+    <!-- Modal de Aviso ao Sair da Line -->
+    <div x-show="showLeaveWarning" x-cloak class="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4" @click.self="showLeaveWarning = false">
+        <div class="bg-gray-800 rounded-lg border-2 border-red-600 p-6 max-w-md w-full text-white">
+            <div class="flex items-start gap-4 mb-4">
+                <div class="text-4xl">⚠️</div>
+                <div class="flex-1">
+                    <h3 class="text-2xl font-bold text-red-400 mb-2">Atenção!</h3>
+                    <p class="text-gray-300 mb-4">
+                        Você está prestes a sair da sua line. Ao sair, você terá que aguardar <strong class="text-yellow-400">7 dias</strong> antes de poder entrar em outra line.
+                    </p>
+                    <div class="bg-yellow-900/30 border border-yellow-600/50 rounded-lg p-4 mb-4">
+                        <p class="text-sm text-yellow-200">
+                            <strong>Período de Cooldown:</strong> 7 dias<br>
+                            Durante este período, você não poderá criar ou entrar em nenhuma line.
+                        </p>
+                    </div>
+                    <p class="text-gray-400 text-sm mb-6">
+                        Tem certeza que deseja continuar?
+                    </p>
+                </div>
+            </div>
+            <div class="flex gap-4">
+                <form method="POST" action="/{{ guild.slug }}/dashboard/my-line/remove-member" class="flex-1">
+                    <input type="hidden" name="member_id" :value="memberToRemove">
+                    <button 
+                        type="submit"
+                        class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-lg transition-colors"
+                    >
+                        Sim, Sair da Line
+                    </button>
+                </form>
+                <button 
+                    @click="showLeaveWarning = false"
+                    class="px-6 py-3 bg-gray-600 hover:bg-gray-500 text-white font-semibold rounded-lg transition-colors"
+                >
+                    Cancelar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

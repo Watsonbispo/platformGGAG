@@ -1,0 +1,47 @@
+╔═══════════════════════════════════════════════════════════╗
+║  ✅ PERMISSÕES DO GIT CORRIGIDAS!                        ║
+╚═══════════════════════════════════════════════════════════╝
+
+As permissões foram corrigidas via Docker.
+
+Agora você pode usar o Git normalmente:
+
+1. Ver status:
+   git status
+
+2. Adicionar arquivos:
+   git add .
+
+3. Fazer commit:
+   git commit -m "Sua mensagem aqui"
+
+4. Ver histórico:
+   git log --oneline
+
+╔═══════════════════════════════════════════════════════════╗
+║  📝 PRÓXIMOS PASSOS - VERSIONAMENTO                       ║
+╚═══════════════════════════════════════════════════════════╝
+
+1. Adicionar todos os arquivos:
+   git add .
+
+2. Fazer primeiro commit:
+   git commit -m "Sistema completo: eventos, avisos, lines, WebSocket, notificações em tempo real"
+
+3. Configurar repositório remoto (se ainda não tiver):
+   git remote add origin <URL_DO_REPOSITORIO>
+   git push -u origin main
+
+4. Verificar status:
+   git status
+   git log --oneline
+
+╔═══════════════════════════════════════════════════════════╗
+║  ⚠️  SE DER ERRO DE PERMISSÃO NOVAMENTE                   ║
+╚═══════════════════════════════════════════════════════════╝
+
+Execute este comando:
+docker compose exec app chown -R 1000:1000 /var/www/html/.git
+
+Ou no HOST:
+sudo chown -R watson:watson /home/watson/cold_blood_system/.git

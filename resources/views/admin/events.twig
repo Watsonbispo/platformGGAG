@@ -39,11 +39,14 @@
     {% else %}
     <div class="space-y-4">
         {% for event in events %}
-        <div class="bg-gray-800 rounded-lg border border-gray-700 p-6">
+        {% set eventDate = event.event_date|date('U') %}
+        {% set now = 'now'|date('U') %}
+        {% set isExpired = eventDate < now %}
+        <div class="bg-gray-800 rounded-lg border {% if isExpired %}border-gray-600 opacity-60{% else %}border-gray-700{% endif %} p-6 {% if isExpired %}bg-gray-800/50{% endif %}">
             <div class="flex items-start justify-between mb-4">
                 <div class="flex-1">
                     <div class="flex items-center gap-3 mb-2">
-                        <h3 class="text-xl font-semibold">{{ event.title }}</h3>
+                        <h3 class="text-xl font-semibold {% if isExpired %}text-gray-500{% else %}text-white{% endif %}">{{ event.title }}</h3>
                         <span class="px-2 py-1 rounded text-xs font-semibold
                             {% if event.type == 'camp_4v4' %}bg-blue-900 text-blue-200
                             {% elseif event.type == 'camp_battle_royale' %}bg-purple-900 text-purple-200
@@ -53,13 +56,20 @@
                             {% else %}bg-gray-700 text-gray-200{% endif %}">
                             {{ event.type|replace({'_': ' '})|title }}
                         </span>
+                        {% if isExpired %}
+                        <span class="px-2 py-1 rounded text-xs font-semibold bg-gray-600 text-gray-300">
+                            ⏰ Vencido
+                        </span>
+                        {% endif %}
                         <span class="px-2 py-1 rounded text-xs font-semibold
-                            {% if event.status == 'scheduled' %}bg-gray-700 text-gray-200
+                            {% if isExpired %}bg-gray-700 text-gray-400
+                            {% elseif event.status == 'scheduled' %}bg-gray-700 text-gray-200
                             {% elseif event.status == 'open' %}bg-green-900 text-green-200
                             {% elseif event.status == 'closed' %}bg-yellow-900 text-yellow-200
                             {% elseif event.status == 'finished' %}bg-blue-900 text-blue-200
                             {% elseif event.status == 'cancelled' %}bg-red-900 text-red-200{% endif %}">
-                            {% if event.status == 'scheduled' %}Agendado
+                            {% if isExpired %}Inativo
+                            {% elseif event.status == 'scheduled' %}Agendado
                             {% elseif event.status == 'open' %}Aberto
                             {% elseif event.status == 'closed' %}Fechado
                             {% elseif event.status == 'finished' %}Finalizado
@@ -67,28 +77,31 @@
                         </span>
                     </div>
                     {% if event.description %}
-                    <div class="text-gray-300 whitespace-pre-wrap mb-3">{{ event.description }}</div>
+                    <div class="{% if isExpired %}text-gray-500{% else %}text-gray-300{% endif %} whitespace-pre-wrap mb-3">{{ event.description }}</div>
                     {% endif %}
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                         <div>
-                            <span class="text-gray-500">Data:</span>
-                            <span class="text-gray-300 ml-1">{{ event.event_date|date('d/m/Y H:i') }}</span>
+                            <span class="{% if isExpired %}text-gray-600{% else %}text-gray-500{% endif %}">Data:</span>
+                            <span class="{% if isExpired %}text-gray-500 line-through{% else %}text-gray-300{% endif %} ml-1">{{ event.event_date|date('d/m/Y H:i') }}</span>
+                            {% if isExpired %}
+                            <span class="text-red-400 text-xs ml-2">(Passado)</span>
+                            {% endif %}
                         </div>
                         {% if event.map %}
                         <div>
-                            <span class="text-gray-500">Mapa:</span>
-                            <span class="text-gray-300 ml-1">{{ event.map }}</span>
+                            <span class="{% if isExpired %}text-gray-600{% else %}text-gray-500{% endif %}">Mapa:</span>
+                            <span class="{% if isExpired %}text-gray-500{% else %}text-gray-300{% endif %} ml-1">{{ event.map }}</span>
                         </div>
                         {% endif %}
                         {% if event.max_participants > 0 %}
                         <div>
-                            <span class="text-gray-500">Vagas:</span>
-                            <span class="text-gray-300 ml-1">{{ event.total_registrations }}/{{ event.max_participants }}</span>
+                            <span class="{% if isExpired %}text-gray-600{% else %}text-gray-500{% endif %}">Vagas:</span>
+                            <span class="{% if isExpired %}text-gray-500{% else %}text-gray-300{% endif %} ml-1">{{ event.total_registrations }}/{{ event.max_participants }}</span>
                         </div>
                         {% endif %}
                         <div>
-                            <span class="text-gray-500">Criado por:</span>
-                            <span class="text-gray-300 ml-1">{{ event.creator_username }}</span>
+                            <span class="{% if isExpired %}text-gray-600{% else %}text-gray-500{% endif %}">Criado por:</span>
+                            <span class="{% if isExpired %}text-gray-500{% else %}text-gray-300{% endif %} ml-1">{{ event.creator_username }}</span>
                         </div>
                     </div>
                 </div>

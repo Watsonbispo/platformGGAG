@@ -27,8 +27,13 @@ chmod -R 755 /var/lib/nginx/tmp
 # NÃO altera permissões dos arquivos de código (app/, config/, resources/) para permitir edição
 chown -R www-data:www-data /var/www/html/storage
 chown -R www-data:www-data /var/www/html/public/uploads
-chmod -R 755 /var/www/html/storage
-chmod -R 755 /var/www/html/public/uploads
+chmod -R 775 /var/www/html/storage
+chmod -R 775 /var/www/html/public/uploads
+
+# Garante que a pasta de sessões existe e tem permissões corretas
+mkdir -p /var/www/html/storage/sessions
+chown -R www-data:www-data /var/www/html/storage/sessions
+chmod -R 775 /var/www/html/storage/sessions
 
 # Cria diretório de avatares se não existir
 mkdir -p /var/www/html/public/uploads/avatars

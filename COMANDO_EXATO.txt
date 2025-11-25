@@ -1,0 +1,25 @@
+═══════════════════════════════════════════════════════════
+  COMANDO EXATO PARA EXECUTAR NO TERMINAL (FORA DO DOCKER)
+═══════════════════════════════════════════════════════════
+
+Copie e cole ESTE comando completo:
+
+sudo chown -R watson:watson /home/watson/cold_blood_system/.git && chmod -R 755 /home/watson/cold_blood_system/.git && rm -f /home/watson/cold_blood_system/.git/index.lock && cd /home/watson/cold_blood_system && git status
+
+═══════════════════════════════════════════════════════════
+
+Se ainda não funcionar, tente:
+
+1. Verificar se você tem sudo:
+   sudo whoami
+
+2. Verificar dono atual:
+   ls -la /home/watson/cold_blood_system/.git | head -3
+
+3. Se o dono for diferente de 'watson', execute:
+   sudo chown -R watson:watson /home/watson/cold_blood_system/.git
+
+4. Se ainda não funcionar, verificar se há processos usando o Git:
+   ps aux | grep git
+
+═══════════════════════════════════════════════════════════

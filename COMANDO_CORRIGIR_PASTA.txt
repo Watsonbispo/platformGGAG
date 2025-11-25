@@ -1,0 +1,41 @@
+╔═══════════════════════════════════════════════════════════╗
+║  🔓 CORRIGIR PERMISSÕES DA PASTA COMPLETA                ║
+╚═══════════════════════════════════════════════════════════╝
+
+Execute este comando NO TERMINAL (fora do Docker):
+
+sudo chown -R watson:watson /home/watson/cold_blood_system && chmod -R 755 /home/watson/cold_blood_system && chmod -R 777 /home/watson/cold_blood_system/storage
+
+═══════════════════════════════════════════════════════════
+
+OU execute passo a passo:
+
+1. Corrigir dono:
+   sudo chown -R watson:watson /home/watson/cold_blood_system
+
+2. Ajustar permissões:
+   chmod -R 755 /home/watson/cold_blood_system
+
+3. Dar permissão de escrita na pasta storage:
+   chmod -R 777 /home/watson/cold_blood_system/storage
+
+4. Corrigir .git:
+   chmod -R 755 /home/watson/cold_blood_system/.git
+   rm -f /home/watson/cold_blood_system/.git/index.lock
+
+═══════════════════════════════════════════════════════════
+
+DEPOIS DE EXECUTAR:
+
+1. Verificar se funcionou:
+   ls -ld /home/watson/cold_blood_system
+
+   Deve mostrar: drwxr-xr-x ... watson watson ...
+
+2. Testar Git:
+   cd /home/watson/cold_blood_system
+   git status
+
+3. Se o cadeado sumir, está funcionando! ✅
+
+═══════════════════════════════════════════════════════════

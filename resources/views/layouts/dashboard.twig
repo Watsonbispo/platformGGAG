@@ -8,9 +8,56 @@
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+    <script src="/js/websocket-client.js"></script>
     <style>
         [x-cloak] { display: none !important; }
     </style>
+    {% if user and user.id and guild and guild.id %}
+    <script>
+        // Conecta WebSocket quando a página carregar
+        document.addEventListener('DOMContentLoaded', function() {
+            if (window.wsClient && {{ user.id }} && {{ guild.id }}) {
+                // Gera token simples baseado em timestamp (em produção usar JWT)
+                const token = '{{ user.id }}_' + {{ guild.id }} + '_' + Date.now();
+                window.wsClient.connect({{ user.id }}, {{ guild.id }}, token);
+                
+                // Atualiza status como online
+                window.wsClient.send({
+                    type: 'status_update',
+                    status: 'online'
+                });
+            }
+        });
+        
+        // Desconecta ao sair da página
+        window.addEventListener('beforeunload', function() {
+            if (window.wsClient) {
+                window.wsClient.send({
+                    type: 'status_update',
+                    status: 'offline'
+                });
+                window.wsClient.disconnect();
+            }
+        });
+        
+        // Atualiza status quando a página fica visível/oculta
+        document.addEventListener('visibilitychange', function() {
+            if (window.wsClient && window.wsClient.isAuthenticated) {
+                if (document.hidden) {
+                    window.wsClient.send({
+                        type: 'status_update',
+                        status: 'away'
+                    });
+                } else {
+                    window.wsClient.send({
+                        type: 'status_update',
+                        status: 'online'
+                    });
+                }
+            }
+        });
+    </script>
+    {% endif %}
 </head>
 <body class="bg-gray-900 text-white min-h-screen">
     <nav class="bg-gray-800 border-b border-gray-700">
@@ -63,6 +110,9 @@
                     {% endif %}
                     <a href="/{{ guild.slug }}/dashboard" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-700">
                         Página da Guilda
+                    </a>
+                    <a href="/{{ guild.slug }}/dashboard/my-line" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-700">
+                        Minha Line
                     </a>
                     <a href="/{{ guild.slug }}/{% if user and user.role == 'admin' %}admin{% else %}dashboard{% endif %}/notifications" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-700 relative">
                         Notificações

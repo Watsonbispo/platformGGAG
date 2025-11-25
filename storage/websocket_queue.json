@@ -1,0 +1,120 @@
+[
+    {
+        "timestamp": 1763428211,
+        "message": {
+            "type": "notify_guild",
+            "guild_id": 1,
+            "notification": {
+                "type": "info",
+                "title": "Novo Aviso",
+                "message": "rrrv",
+                "announcement_id": "1",
+                "announcement_type": "event"
+            }
+        }
+    },
+    {
+        "timestamp": 1763430958,
+        "message": {
+            "type": "notify_guild",
+            "guild_id": 1,
+            "notification": {
+                "type": "event",
+                "title": "Novo Evento Publicado",
+                "message": "O evento 'consciencia negra' foi publicado!",
+                "event_id": "2",
+                "event_title": "consciencia negra",
+                "event_date": "2025-11-20 19:00:00"
+            }
+        }
+    },
+    {
+        "timestamp": 1764033848,
+        "message": {
+            "type": "notify_guild",
+            "guild_id": 1,
+            "notification": {
+                "type": "event",
+                "title": "Novo Evento Criado",
+                "message": "rgegregerg",
+                "event_id": "3",
+                "event_title": "rgegregerg",
+                "event_date": "2025-11-24 22:25"
+            }
+        }
+    },
+    {
+        "timestamp": 1764034025,
+        "message": {
+            "type": "notify_guild",
+            "guild_id": 1,
+            "notification": {
+                "type": "event",
+                "title": "Novo Evento Criado",
+                "message": "t5hj57",
+                "event_id": "4",
+                "event_title": "t5hj57",
+                "event_date": "2025-11-24 22:30"
+            }
+        }
+    },
+    {
+        "timestamp": 1764034324,
+        "message": {
+            "type": "notify_guild",
+            "guild_id": 1,
+            "notification": {
+                "type": "event",
+                "title": "Novo Evento Criado",
+                "message": "ikujyrkr",
+                "event_id": "5",
+                "event_title": "ikujyrkr",
+                "event_date": "2025-11-24 22:35"
+            }
+        }
+    },
+    {
+        "timestamp": 1764034682,
+        "message": {
+            "type": "notify_guild",
+            "guild_id": 1,
+            "notification": {
+                "type": "event",
+                "title": "Novo Evento Criado",
+                "message": "jryrdyjrsj",
+                "event_id": "7",
+                "event_title": "jryrdyjrsj",
+                "event_date": "2025-11-24 22:40"
+            }
+        }
+    },
+    {
+        "timestamp": 1764034934,
+        "message": {
+            "type": "notify_guild",
+            "guild_id": 1,
+            "notification": {
+                "type": "info",
+                "title": "Novo Aviso",
+                "message": "rtjnrtjetj",
+                "announcement_id": "2",
+                "announcement_type": "general"
+            }
+        }
+    },
+    {
+        "timestamp": 1764035183,
+        "message": {
+            "type": "notify_guild",
+            "guild_id": 1,
+            "notification": {
+                "type": "event",
+                "title": "Novo Evento Criado",
+                "message": "omh5h5j",
+                "event_id": "8",
+                "event_title": "omh5h5j",
+                "event_date": "2025-11-24 22:50"
+            }
+        }
+    }
+]

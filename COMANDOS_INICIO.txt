@@ -1,0 +1,11 @@
+# Comandos para iniciar o projeto toda vez que voltar:
+
+cd /home/watson/cold_blood_system
+docker compose up -d
+sleep 5
+docker compose exec -T app rm -rf /var/www/html/storage/cache/twig/*
+docker compose exec -T app supervisorctl restart websocket
+docker compose ps
+
+# Verificar se está tudo OK:
+docker compose logs --tail=20 app

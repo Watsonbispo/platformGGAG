@@ -24,18 +24,31 @@ class DashboardController
             return;
         }
 
-        // Verifica se a tabela lines existe antes de fazer o JOIN
+        // Verifica se a tabela lines existe e se tem os campos necessários
+        $hasLinesTable = false;
+        $hasLineFields = false;
         try {
             $checkTable = $db->query("SHOW TABLES LIKE 'lines'");
-            $hasLinesTable = $checkTable->fetch() !== false;
+            if ($checkTable->fetch()) {
+                $hasLinesTable = true;
+                // Verifica se o campo rank existe
+                $checkRank = $db->query("SHOW COLUMNS FROM `lines` LIKE 'rank'");
+                if ($checkRank->fetch()) {
+                    $hasLineFields = true;
+                }
+            }
         } catch (\Exception $e) {
             $hasLinesTable = false;
+            $hasLineFields = false;
         }
         
-        if ($hasLinesTable) {
-            $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color, l.name as line_name, l.logo_path as line_logo, l.color as line_color FROM users u LEFT JOIN ranks r ON u.rank_id = r.id LEFT JOIN `lines` l ON u.line_id = l.id WHERE u.id = ?");
+        if ($hasLinesTable && $hasLineFields) {
+            $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color, l.name as line_name, l.logo_path as line_logo, l.color as line_color, l.rank as line_rank, l.points as line_points, l.victories as line_victories, l.trophies as line_trophies FROM users u LEFT JOIN ranks r ON u.rank_id = r.id LEFT JOIN `lines` l ON u.line_id = l.id WHERE u.id = ?");
+        } elseif ($hasLinesTable) {
+            // Tabela existe mas não tem os campos novos - usa apenas campos antigos
+            $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color, l.name as line_name, l.logo_path as line_logo, l.color as line_color, NULL as line_rank, NULL as line_points, NULL as line_victories, NULL as line_trophies FROM users u LEFT JOIN ranks r ON u.rank_id = r.id LEFT JOIN `lines` l ON u.line_id = l.id WHERE u.id = ?");
         } else {
-            $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color, NULL as line_name, NULL as line_logo, NULL as line_color FROM users u LEFT JOIN ranks r ON u.rank_id = r.id WHERE u.id = ?");
+            $stmt = $db->prepare("SELECT u.*, r.name as rank_name, r.color as rank_color, NULL as line_name, NULL as line_logo, NULL as line_color, NULL as line_rank, NULL as line_points, NULL as line_victories, NULL as line_trophies FROM users u LEFT JOIN ranks r ON u.rank_id = r.id WHERE u.id = ?");
         }
         $stmt->execute([$_SESSION['user_id']]);
         $user = $stmt->fetch();
@@ -47,30 +60,56 @@ class DashboardController
             exit;
         }
 
-        $stmt = $db->prepare("SELECT u.id, u.username, u.game_nick, u.points, u.status, u.avatar_path, u.status_message, r.name as rank_name, r.color as rank_color FROM users u LEFT JOIN ranks r ON u.rank_id = r.id WHERE u.guild_id = ? AND u.status = 'active' ORDER BY r.level DESC, u.points DESC");
+        $stmt = $db->prepare("SELECT u.id, u.username, u.game_nick, u.points, u.status, u.avatar_path, u.status_message, u.user_status, r.name as rank_name, r.color as rank_color FROM users u LEFT JOIN ranks r ON u.rank_id = r.id WHERE u.guild_id = ? AND u.status = 'active' ORDER BY r.level DESC, u.points DESC");
         $stmt->execute([$guild['id']]);
         $members = $stmt->fetchAll();
 
-        // Busca eventos (incluindo camps)
-        $stmt = $db->prepare("SELECT * FROM events WHERE guild_id = ? AND status IN ('scheduled', 'open') ORDER BY event_date ASC LIMIT 10");
+        // Busca eventos (todos, sem filtro de data - igual aos avisos)
+        $stmt = $db->prepare("SELECT e.*, u.username as created_by_name FROM events e LEFT JOIN users u ON e.created_by = u.id WHERE e.guild_id = ? AND e.status IN ('scheduled', 'open') ORDER BY e.event_date ASC");
         $stmt->execute([$guild['id']]);
         $events = $stmt->fetchAll();
+        
+        // Garante que created_by_name existe para todos os eventos
+        foreach ($events as &$event) {
+            if (empty($event['created_by_name'])) {
+                $event['created_by_name'] = 'Desconhecido';
+            }
+        }
+        unset($event); // Remove referência
 
         // Busca todos os avisos (quadro de avisos completo)
         $stmt = $db->prepare("SELECT a.*, u.username as created_by_name FROM announcements a LEFT JOIN users u ON a.created_by = u.id WHERE a.guild_id = ? ORDER BY a.is_pinned DESC, a.publish_at DESC");
         $stmt->execute([$guild['id']]);
         $announcements = $stmt->fetchAll();
+        
+        // Garante que created_by_name existe para todos os avisos
+        foreach ($announcements as &$announcement) {
+            if (empty($announcement['created_by_name'])) {
+                $announcement['created_by_name'] = 'Desconhecido';
+            }
+        }
+        unset($announcement); // Remove referência
 
-        // Busca camps internos (eventos do tipo camp)
+        // Busca camps internos (eventos do tipo camp) - todos, sem filtro de data (igual aos avisos)
         $stmt = $db->prepare("SELECT * FROM events WHERE guild_id = ? AND type IN ('camp_4v4', 'camp_battle_royale') AND status IN ('scheduled', 'open') ORDER BY event_date ASC");
         $stmt->execute([$guild['id']]);
         $camps = $stmt->fetchAll();
 
-        $stmt = $db->prepare("SELECT COUNT(*) as count FROM notifications WHERE guild_id = ? AND (user_id = ? OR user_id IS NULL) AND is_read = 0");
+        // Conta notificações não lidas (pessoais + globais)
+        $stmt = $db->prepare("
+            SELECT COUNT(*) as count 
+            FROM notifications 
+            WHERE guild_id = ? 
+            AND (user_id = ? OR user_id IS NULL) 
+            AND is_read = 0
+        ");
         $stmt->execute([$guild['id'], $_SESSION['user_id']]);
-        $unreadNotifications = $stmt->fetch()['count'];
+        $countResult = $stmt->fetch();
+        $unreadNotifications = $countResult ? (int)$countResult['count'] : 0;
 
         $profileUpdated = isset($_GET['profile_updated']) && $_GET['profile_updated'] == '1';
+        $success = isset($_GET['success']) ? urldecode($_GET['success']) : null;
+        $error = isset($_GET['error']) ? urldecode($_GET['error']) : null;
 
         View::render('dashboard/index.twig', [
             'title' => $guild['name'] . ' - Página da Guilda',
@@ -82,6 +121,8 @@ class DashboardController
             'camps' => $camps,
             'unreadNotifications' => $unreadNotifications,
             'profile_updated' => $profileUpdated,
+            'success' => $success,
+            'error' => $error,
         ]);
     }
 
@@ -114,21 +155,58 @@ class DashboardController
                 exit;
             }
 
-            // Busca todas as notificações do usuário
+            // Busca todas as notificações do usuário (pessoais + globais)
+            // IMPORTANTE: user_id IS NULL significa notificação global para todos os membros
             $stmt = $db->prepare("
-                SELECT * FROM notifications 
-                WHERE guild_id = ? AND (user_id = ? OR user_id IS NULL) 
-                ORDER BY created_at DESC 
+                SELECT n.*
+                FROM notifications n
+                WHERE n.guild_id = ? 
+                AND (n.user_id = ? OR n.user_id IS NULL)
+                ORDER BY n.created_at DESC 
                 LIMIT 50
             ");
             $stmt->execute([$guild['id'], $_SESSION['user_id']]);
             $notifications = $stmt->fetchAll();
+            
+            // Garante que todas as notificações têm os campos necessários
+            foreach ($notifications as &$notification) {
+                if (!isset($notification['message'])) {
+                    $notification['message'] = '';
+                }
+                if (!isset($notification['is_read'])) {
+                    $notification['is_read'] = 0;
+                }
+            }
+            unset($notification); // Remove referência
 
-            // Conta notificações não lidas
-            $stmt = $db->prepare("SELECT COUNT(*) as count FROM notifications WHERE guild_id = ? AND (user_id = ? OR user_id IS NULL) AND is_read = 0");
+            // Conta notificações não lidas (mesma lógica da busca)
+            $stmt = $db->prepare("
+                SELECT COUNT(*) as count 
+                FROM notifications 
+                WHERE guild_id = ? 
+                AND (user_id = ? OR user_id IS NULL) 
+                AND is_read = 0
+            ");
             $stmt->execute([$guild['id'], $_SESSION['user_id']]);
             $countResult = $stmt->fetch();
             $unreadNotifications = $countResult ? (int)$countResult['count'] : 0;
+            
+            // Debug: log para diagnóstico
+            error_log("📊 Notificações - Contador: {$unreadNotifications}, Resultados: " . count($notifications));
+            if (count($notifications) > 0) {
+                error_log("📋 Primeira notificação: ID=" . $notifications[0]['id'] . ", Title=" . ($notifications[0]['title'] ?? 'N/A'));
+            }
+            
+            // Debug: log se houver inconsistência
+            if ($unreadNotifications > 0 && count($notifications) === 0) {
+                error_log("⚠️ Inconsistência: contador mostra {$unreadNotifications} notificações não lidas, mas busca retornou 0 resultados");
+                // Tenta buscar novamente sem filtro de is_read para debug
+                $stmt = $db->prepare("SELECT COUNT(*) as count FROM notifications WHERE guild_id = ? AND (user_id = ? OR user_id IS NULL)");
+                $stmt->execute([$guild['id'], $_SESSION['user_id']]);
+                $totalResult = $stmt->fetch();
+                $totalNotifications = $totalResult ? (int)$totalResult['count'] : 0;
+                error_log("📊 Total de notificações (sem filtro is_read): {$totalNotifications}");
+            }
 
             $error = isset($_GET['error']) ? $_GET['error'] : null;
 

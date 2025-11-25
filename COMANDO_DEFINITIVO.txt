@@ -1,0 +1,36 @@
+╔═══════════════════════════════════════════════════════════╗
+║  🔓 COMANDO DEFINITIVO - REMOVER CADEADO                 ║
+╚═══════════════════════════════════════════════════════════╝
+
+Execute este comando NO TERMINAL (fora do Docker):
+
+sudo chown -R watson:watson /home/watson/cold_blood_system && chmod -R 755 /home/watson/cold_blood_system && chmod -R 777 /home/watson/cold_blood_system/storage && echo "✅ Permissões corrigidas!" && ls -ld /home/watson/cold_blood_system
+
+═══════════════════════════════════════════════════════════
+
+DEPOIS DE EXECUTAR:
+
+1. Feche e reabra o gerenciador de arquivos (Nautilus/Files)
+   ou pressione F5 para atualizar
+
+2. O cadeado deve sumir! ✅
+
+3. Teste o Git:
+   cd /home/watson/cold_blood_system
+   git status
+
+═══════════════════════════════════════════════════════════
+
+Se o cadeado ainda aparecer:
+
+1. Verifique se o comando foi executado:
+   ls -ld /home/watson/cold_blood_system
+   (deve mostrar: watson watson)
+
+2. Verifique subdiretórios:
+   ls -la /home/watson/cold_blood_system | head -10
+
+3. Se algum diretório ainda mostrar 82:82, execute novamente:
+   sudo chown -R watson:watson /home/watson/cold_blood_system
+
+═══════════════════════════════════════════════════════════

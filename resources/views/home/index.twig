@@ -5,22 +5,592 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ title }}</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>
+        [x-cloak] { display: none !important; }
+        
+        html {
+            scroll-behavior: smooth;
+        }
+        
+        /* Efeito parallax suave */
+        .parallax-section {
+            background-attachment: fixed;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-size: cover;
+        }
+        
+        /* Animação de fade-in ao scroll */
+        .fade-in {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+        }
+        
+        .fade-in.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        /* Gradiente animado */
+        @keyframes gradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        
+        .gradient-animated {
+            background: linear-gradient(-45deg, #1a1a2e, #16213e, #0f3460, #533483);
+            background-size: 400% 400%;
+            animation: gradient 15s ease infinite;
+        }
+        
+        /* Header fixo com blur */
+        .header-blur {
+            backdrop-filter: blur(10px);
+            background-color: rgba(0, 0, 0, 0.7);
+        }
+        
+        /* Hover effect nos cards */
+        .card-hover {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .card-hover:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        }
+    </style>
 </head>
-<body class="bg-gray-900 text-white">
-    <div class="min-h-screen flex items-center justify-center">
-        <div class="text-center">
-            <h1 class="text-5xl font-bold mb-4">Cold Blood System</h1>
-            <p class="text-xl text-gray-400 mb-8">Sistema de Gerenciamento de Guildas</p>
-            <div class="space-x-4">
-                <a href="/create-guild" class="bg-blue-600 hover:bg-blue-700 px-6 py-3 rounded-lg inline-block">
-                    Criar Guilda
+<body class="bg-black text-white overflow-x-hidden">
+    
+    <!-- Header Fixo -->
+    <header class="fixed top-0 left-0 right-0 z-50 header-blur border-b border-gray-800" x-data="{ menuOpen: false, scrolled: false }" 
+            @scroll.window="scrolled = window.scrollY > 50">
+        <nav class="container mx-auto px-6 py-4">
+            <div class="flex items-center justify-between">
+                <!-- Logo -->
+                <div class="flex items-center space-x-2">
+                    <div class="w-10 h-10 bg-gradient-to-br from-red-600 to-red-800 rounded-lg flex items-center justify-center font-bold text-xl">
+                        CB
+                    </div>
+                    <span class="text-xl font-bold">Cold Blood System</span>
+                </div>
+                
+                <!-- Menu Desktop -->
+                <div class="hidden md:flex items-center space-x-8">
+                    <a href="/access" class="text-gray-300 hover:text-white transition-colors font-medium">Entrar</a>
+                    <a href="#assinar" class="text-gray-300 hover:text-white transition-colors font-medium">Assinar</a>
+                    <a href="#suporte" class="text-gray-300 hover:text-white transition-colors font-medium">Suporte</a>
+                    <a href="#duvidas" class="text-gray-300 hover:text-white transition-colors font-medium">Dúvidas sobre a Plataforma</a>
+                    <a href="/access" class="bg-red-600 hover:bg-red-700 px-6 py-2 rounded-lg font-semibold transition-colors">
+                        Acessar Agora
+                    </a>
+                </div>
+                
+                <!-- Menu Mobile Button -->
+                <button @click="menuOpen = !menuOpen" class="md:hidden text-white">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                    </svg>
+                </button>
+            </div>
+            
+            <!-- Menu Mobile -->
+            <div x-show="menuOpen" x-cloak class="md:hidden mt-4 space-y-4 pb-4">
+                <a href="/access" @click="menuOpen = false" class="block text-gray-300 hover:text-white transition-colors">Entrar</a>
+                <a href="#assinar" @click="menuOpen = false" class="block text-gray-300 hover:text-white transition-colors">Assinar</a>
+                <a href="#suporte" @click="menuOpen = false" class="block text-gray-300 hover:text-white transition-colors">Suporte</a>
+                <a href="#duvidas" @click="menuOpen = false" class="block text-gray-300 hover:text-white transition-colors">Dúvidas sobre a Plataforma</a>
+                <a href="/access" class="block bg-red-600 hover:bg-red-700 px-6 py-2 rounded-lg font-semibold transition-colors text-center">
+                    Acessar Agora
                 </a>
-                <a href="/access" class="bg-gray-700 hover:bg-gray-600 px-6 py-3 rounded-lg inline-block">
-                    Entrar
+            </div>
+        </nav>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="min-h-screen flex items-center justify-center gradient-animated relative overflow-hidden">
+        <!-- Espaço para imagem de fundo (comentado para usar cores) -->
+        <!-- <img src="/images/hero-bg.jpg" alt="Hero Background" class="absolute inset-0 w-full h-full object-cover opacity-30"> -->
+        
+        <div class="container mx-auto px-6 text-center relative z-10 fade-in">
+            <h1 class="text-6xl md:text-8xl font-bold mb-6 bg-gradient-to-r from-red-500 via-orange-500 to-yellow-500 bg-clip-text text-transparent">
+                Cold Blood System
+            </h1>
+            <p class="text-2xl md:text-3xl text-gray-300 mb-4">
+                Gerencie sua Guilda com Estilo e Precisão
+            </p>
+            <p class="text-lg md:text-xl text-gray-400 mb-12 max-w-2xl mx-auto">
+                A plataforma completa para gerenciar membros, eventos, rankings e muito mais. 
+                Domine o campo de batalha com organização e estratégia.
+            </p>
+            <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                <a href="/access" class="bg-red-600 hover:bg-red-700 px-8 py-4 rounded-lg font-bold text-lg transition-all transform hover:scale-105 shadow-lg">
+                    Entrar Agora
+                </a>
+                <a href="#features" class="bg-gray-800 hover:bg-gray-700 px-8 py-4 rounded-lg font-bold text-lg transition-all border border-gray-700">
+                    Saiba Mais
                 </a>
             </div>
         </div>
-    </div>
+        
+        <!-- Scroll Indicator -->
+        <div class="absolute bottom-10 left-1/2 transform -translate-x-1/2 animate-bounce">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"></path>
+            </svg>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="py-20 bg-gradient-to-b from-gray-900 to-black">
+        <div class="container mx-auto px-6">
+            <h2 class="text-4xl md:text-5xl font-bold text-center mb-4 fade-in">
+                Recursos Poderosos
+            </h2>
+            <p class="text-xl text-gray-400 text-center mb-16 fade-in">
+                Tudo que você precisa para gerenciar sua guilda de forma profissional
+            </p>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <!-- Feature 1 -->
+                <div class="bg-gradient-to-br from-red-900/30 to-red-800/20 p-8 rounded-xl border border-red-800/50 card-hover fade-in">
+                    <!-- Espaço para imagem -->
+                    <!-- <img src="/images/feature-1.jpg" alt="Gerenciamento de Membros" class="w-full h-48 object-cover rounded-lg mb-4"> -->
+                    <div class="w-full h-48 bg-gradient-to-br from-red-600 to-red-800 rounded-lg mb-4 flex items-center justify-center">
+                        <svg class="w-20 h-20 text-white opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
+                        </svg>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-4">Gerenciamento de Membros</h3>
+                    <p class="text-gray-400">
+                        Controle completo sobre membros, ranks, banimentos e muito mais. 
+                        Mantenha sua guilda organizada e profissional.
+                    </p>
+                </div>
+                
+                <!-- Feature 2 -->
+                <div class="bg-gradient-to-br from-blue-900/30 to-blue-800/20 p-8 rounded-xl border border-blue-800/50 card-hover fade-in">
+                    <!-- Espaço para imagem -->
+                    <!-- <img src="/images/feature-2.jpg" alt="Eventos e Camps" class="w-full h-48 object-cover rounded-lg mb-4"> -->
+                    <div class="w-full h-48 bg-gradient-to-br from-blue-600 to-blue-800 rounded-lg mb-4 flex items-center justify-center">
+                        <svg class="w-20 h-20 text-white opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                        </svg>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-4">Eventos e Camps</h3>
+                    <p class="text-gray-400">
+                        Crie e gerencie eventos, camps internos, torneios. 
+                        Sistema completo de inscrições e participações.
+                    </p>
+                </div>
+                
+                <!-- Feature 3 -->
+                <div class="bg-gradient-to-br from-purple-900/30 to-purple-800/20 p-8 rounded-xl border border-purple-800/50 card-hover fade-in">
+                    <!-- Espaço para imagem -->
+                    <!-- <img src="/images/feature-3.jpg" alt="Sistema de Lines" class="w-full h-48 object-cover rounded-lg mb-4"> -->
+                    <div class="w-full h-48 bg-gradient-to-br from-purple-600 to-purple-800 rounded-lg mb-4 flex items-center justify-center">
+                        <svg class="w-20 h-20 text-white opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"></path>
+                        </svg>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-4">Sistema de Lines</h3>
+                    <p class="text-gray-400">
+                        Organize seus times, gerencie ranks, pontos e vitórias. 
+                        Sistema completo de patentes e troféus.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Marketing Section 1 -->
+    <section class="py-20 bg-black relative overflow-hidden">
+        <!-- Espaço para imagem de fundo -->
+        <!-- <img src="/images/marketing-1.jpg" alt="Marketing" class="absolute inset-0 w-full h-full object-cover opacity-20"> -->
+        <div class="absolute inset-0 bg-gradient-to-r from-red-900/40 to-orange-900/40"></div>
+        
+        <div class="container mx-auto px-6 relative z-10">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+                <div class="fade-in">
+                    <!-- Espaço para imagem -->
+                    <!-- <img src="/images/marketing-content-1.jpg" alt="Dashboard" class="w-full rounded-xl shadow-2xl"> -->
+                    <div class="w-full h-96 bg-gradient-to-br from-red-600 via-orange-600 to-yellow-600 rounded-xl shadow-2xl flex items-center justify-center">
+                        <span class="text-6xl font-bold text-white opacity-30">Dashboard</span>
+                    </div>
+                </div>
+                <div class="fade-in">
+                    <h2 class="text-4xl md:text-5xl font-bold mb-6">
+                        Controle Total em Suas Mãos
+                    </h2>
+                    <p class="text-xl text-gray-300 mb-6">
+                        Dashboard completo e intuitivo para gerenciar todos os aspectos da sua guilda. 
+                        Visualize estatísticas, membros, eventos e muito mais em tempo real.
+                    </p>
+                    <ul class="space-y-3 text-gray-400">
+                        <li class="flex items-center">
+                            <svg class="w-5 h-5 text-red-500 mr-3" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                            </svg>
+                            Estatísticas em tempo real
+                        </li>
+                        <li class="flex items-center">
+                            <svg class="w-5 h-5 text-red-500 mr-3" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                            </svg>
+                            Notificações instantâneas
+                        </li>
+                        <li class="flex items-center">
+                            <svg class="w-5 h-5 text-red-500 mr-3" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                            </svg>
+                            Interface responsiva e moderna
+                        </li>
+                    </ul>
+                    <a href="/access" class="inline-block mt-8 bg-red-600 hover:bg-red-700 px-8 py-4 rounded-lg font-bold text-lg transition-all">
+                        Começar Agora
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Marketing Section 2 -->
+    <section class="py-20 bg-gradient-to-b from-black to-gray-900">
+        <div class="container mx-auto px-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+                <div class="fade-in order-2 md:order-1">
+                    <h2 class="text-4xl md:text-5xl font-bold mb-6">
+                        Sistema de Ranks e Patentes
+                    </h2>
+                    <p class="text-xl text-gray-300 mb-6">
+                        Motive seus membros com um sistema completo de ranks e patentes. 
+                        Do Ferro à Esmeralda do Orgulho, cada vitória conta.
+                    </p>
+                    <ul class="space-y-3 text-gray-400 mb-8">
+                        <li class="flex items-center">
+                            <svg class="w-5 h-5 text-purple-500 mr-3" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                            </svg>
+                            9 níveis de patentes diferentes
+                        </li>
+                        <li class="flex items-center">
+                            <svg class="w-5 h-5 text-purple-500 mr-3" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                            </svg>
+                            Sistema de pontos e vitórias
+                        </li>
+                        <li class="flex items-center">
+                            <svg class="w-5 h-5 text-purple-500 mr-3" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                            </svg>
+                            Troféus de honra por vitórias
+                        </li>
+                    </ul>
+                </div>
+                <div class="fade-in order-1 md:order-2">
+                    <!-- Espaço para imagem -->
+                    <!-- <img src="/images/marketing-content-2.jpg" alt="Ranks" class="w-full rounded-xl shadow-2xl"> -->
+                    <div class="w-full h-96 bg-gradient-to-br from-purple-600 via-pink-600 to-red-600 rounded-xl shadow-2xl flex items-center justify-center">
+                        <span class="text-6xl font-bold text-white opacity-30">Ranks</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section class="py-20 bg-gradient-to-r from-red-600 via-orange-600 to-yellow-600 relative overflow-hidden">
+        <!-- Espaço para imagem de fundo -->
+        <!-- <img src="/images/cta-bg.jpg" alt="CTA Background" class="absolute inset-0 w-full h-full object-cover opacity-20"> -->
+        
+        <div class="container mx-auto px-6 text-center relative z-10 fade-in">
+            <h2 class="text-4xl md:text-6xl font-bold mb-6 text-white">
+                Pronto para Dominar?
+            </h2>
+            <p class="text-xl md:text-2xl text-white/90 mb-12 max-w-2xl mx-auto">
+                Junte-se às guildas que já estão usando o Cold Blood System para alcançar a vitória.
+            </p>
+            <a href="/access" class="inline-block bg-white text-red-600 hover:bg-gray-100 px-12 py-5 rounded-lg font-bold text-xl transition-all transform hover:scale-105 shadow-2xl">
+                Começar Agora - É Grátis
+            </a>
+        </div>
+    </section>
+
+    <!-- Seção Assinar -->
+    <section id="assinar" class="py-20 bg-gray-900">
+        <div class="container mx-auto px-6">
+            <div class="max-w-4xl mx-auto text-center fade-in">
+                <h2 class="text-4xl md:text-5xl font-bold mb-6">Assine Agora</h2>
+                <p class="text-xl text-gray-300 mb-12">
+                    Obtenha acesso completo a todas as funcionalidades premium do Cold Blood System
+                </p>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <div class="bg-gray-800 p-8 rounded-xl border border-gray-700 card-hover">
+                        <h3 class="text-2xl font-bold mb-4">Básico</h3>
+                        <div class="text-4xl font-bold mb-4">Grátis</div>
+                        <ul class="space-y-3 text-gray-400 mb-8 text-left">
+                            <li>✓ Até 50 membros</li>
+                            <li>✓ Eventos básicos</li>
+                            <li>✓ Sistema de ranks</li>
+                        </ul>
+                        <a href="/access" class="block bg-gray-700 hover:bg-gray-600 px-6 py-3 rounded-lg font-semibold transition-colors">
+                            Começar
+                        </a>
+                    </div>
+                    <div class="bg-gradient-to-br from-red-900/50 to-red-800/30 p-8 rounded-xl border-2 border-red-600 card-hover transform scale-105">
+                        <div class="bg-red-600 text-white px-4 py-1 rounded-full text-sm font-bold mb-4 inline-block">POPULAR</div>
+                        <h3 class="text-2xl font-bold mb-4">Premium</h3>
+                        <div class="text-4xl font-bold mb-4">R$ 29,90<span class="text-lg text-gray-400">/mês</span></div>
+                        <ul class="space-y-3 text-gray-300 mb-8 text-left">
+                            <li>✓ Membros ilimitados</li>
+                            <li>✓ Todos os recursos</li>
+                            <li>✓ Suporte prioritário</li>
+                            <li>✓ Relatórios avançados</li>
+                        </ul>
+                        <a href="#assinar" class="block bg-red-600 hover:bg-red-700 px-6 py-3 rounded-lg font-semibold transition-colors">
+                            Assinar Agora
+                        </a>
+                    </div>
+                    <div class="bg-gray-800 p-8 rounded-xl border border-gray-700 card-hover">
+                        <h3 class="text-2xl font-bold mb-4">Enterprise</h3>
+                        <div class="text-4xl font-bold mb-4">Custom</div>
+                        <ul class="space-y-3 text-gray-400 mb-8 text-left">
+                            <li>✓ Tudo do Premium</li>
+                            <li>✓ API personalizada</li>
+                            <li>✓ Suporte dedicado</li>
+                            <li>✓ Customizações</li>
+                        </ul>
+                        <a href="#assinar" class="block bg-gray-700 hover:bg-gray-600 px-6 py-3 rounded-lg font-semibold transition-colors">
+                            Contatar
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Seção Suporte -->
+    <section id="suporte" class="py-20 bg-black">
+        <div class="container mx-auto px-6">
+            <div class="max-w-4xl mx-auto fade-in">
+                <h2 class="text-4xl md:text-5xl font-bold mb-6 text-center">Suporte</h2>
+                <p class="text-xl text-gray-300 mb-12 text-center">
+                    Estamos aqui para ajudar você a aproveitar ao máximo o Cold Blood System
+                </p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="bg-gray-900 p-8 rounded-xl border border-gray-800">
+                        <div class="w-16 h-16 bg-red-600 rounded-lg flex items-center justify-center mb-4">
+                            <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path>
+                            </svg>
+                        </div>
+                        <h3 class="text-2xl font-bold mb-4">Chat ao Vivo</h3>
+                        <p class="text-gray-400 mb-4">
+                            Converse com nossa equipe de suporte em tempo real
+                        </p>
+                        <a href="#suporte" class="text-red-500 hover:text-red-400 font-semibold">
+                            Iniciar Chat →
+                        </a>
+                    </div>
+                    <div class="bg-gray-900 p-8 rounded-xl border border-gray-800">
+                        <div class="w-16 h-16 bg-blue-600 rounded-lg flex items-center justify-center mb-4">
+                            <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                            </svg>
+                        </div>
+                        <h3 class="text-2xl font-bold mb-4">Email</h3>
+                        <p class="text-gray-400 mb-4">
+                            Envie-nos um email e responderemos em até 24 horas
+                        </p>
+                        <a href="mailto:suporte@coldbloodsystem.com" class="text-blue-500 hover:text-blue-400 font-semibold">
+                            Enviar Email →
+                        </a>
+                    </div>
+                    <div class="bg-gray-900 p-8 rounded-xl border border-gray-800">
+                        <div class="w-16 h-16 bg-purple-600 rounded-lg flex items-center justify-center mb-4">
+                            <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+                            </svg>
+                        </div>
+                        <h3 class="text-2xl font-bold mb-4">Documentação</h3>
+                        <p class="text-gray-400 mb-4">
+                            Acesse nossa documentação completa e tutoriais
+                        </p>
+                        <a href="#duvidas" class="text-purple-500 hover:text-purple-400 font-semibold">
+                            Ver Docs →
+                        </a>
+                    </div>
+                    <div class="bg-gray-900 p-8 rounded-xl border border-gray-800">
+                        <div class="w-16 h-16 bg-green-600 rounded-lg flex items-center justify-center mb-4">
+                            <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                        </div>
+                        <h3 class="text-2xl font-bold mb-4">FAQ</h3>
+                        <p class="text-gray-400 mb-4">
+                            Encontre respostas para as perguntas mais frequentes
+                        </p>
+                        <a href="#duvidas" class="text-green-500 hover:text-green-400 font-semibold">
+                            Ver FAQ →
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Seção Dúvidas sobre a Plataforma -->
+    <section id="duvidas" class="py-20 bg-gradient-to-b from-gray-900 to-black">
+        <div class="container mx-auto px-6">
+            <div class="max-w-4xl mx-auto fade-in">
+                <h2 class="text-4xl md:text-5xl font-bold mb-6 text-center">Dúvidas sobre a Plataforma</h2>
+                <p class="text-xl text-gray-300 mb-12 text-center">
+                    Perguntas frequentes sobre o Cold Blood System
+                </p>
+                <div class="space-y-4" x-data="{ openFaq: null }">
+                    <div class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+                        <button @click="openFaq = openFaq === 1 ? null : 1" class="w-full px-6 py-4 text-left flex items-center justify-between hover:bg-gray-800 transition-colors">
+                            <span class="font-semibold text-lg">O que é o Cold Blood System?</span>
+                            <svg class="w-5 h-5 transform transition-transform" :class="openFaq === 1 ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        <div x-show="openFaq === 1" x-cloak class="px-6 py-4 text-gray-400 border-t border-gray-800">
+                            O Cold Blood System é uma plataforma completa de gerenciamento de guildas desenvolvida para jogadores que buscam organização, estratégia e controle total sobre suas equipes. Oferecemos ferramentas para gerenciar membros, eventos, rankings, lines e muito mais.
+                        </div>
+                    </div>
+                    <div class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+                        <button @click="openFaq = openFaq === 2 ? null : 2" class="w-full px-6 py-4 text-left flex items-center justify-between hover:bg-gray-800 transition-colors">
+                            <span class="font-semibold text-lg">Como começar a usar?</span>
+                            <svg class="w-5 h-5 transform transition-transform" :class="openFaq === 2 ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        <div x-show="openFaq === 2" x-cloak class="px-6 py-4 text-gray-400 border-t border-gray-800">
+                            É muito simples! Clique em "Entrar" no menu superior, busque sua guilda ou crie uma nova. Após criar ou encontrar sua guilda, você poderá fazer login e começar a usar todas as funcionalidades disponíveis.
+                        </div>
+                    </div>
+                    <div class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+                        <button @click="openFaq = openFaq === 3 ? null : 3" class="w-full px-6 py-4 text-left flex items-center justify-between hover:bg-gray-800 transition-colors">
+                            <span class="font-semibold text-lg">A plataforma é gratuita?</span>
+                            <svg class="w-5 h-5 transform transition-transform" :class="openFaq === 3 ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        <div x-show="openFaq === 3" x-cloak class="px-6 py-4 text-gray-400 border-t border-gray-800">
+                            Sim! Oferecemos um plano básico gratuito que permite gerenciar até 50 membros. Para guildas maiores e recursos avançados, temos planos premium com preços acessíveis.
+                        </div>
+                    </div>
+                    <div class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+                        <button @click="openFaq = openFaq === 4 ? null : 4" class="w-full px-6 py-4 text-left flex items-center justify-between hover:bg-gray-800 transition-colors">
+                            <span class="font-semibold text-lg">Quais recursos estão disponíveis?</span>
+                            <svg class="w-5 h-5 transform transition-transform" :class="openFaq === 4 ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        <div x-show="openFaq === 4" x-cloak class="px-6 py-4 text-gray-400 border-t border-gray-800">
+                            Nossa plataforma inclui: gerenciamento completo de membros, sistema de ranks e patentes, criação e gestão de eventos, sistema de lines (times), notificações em tempo real, relatórios detalhados, sistema de banimentos, e muito mais.
+                        </div>
+                    </div>
+                    <div class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+                        <button @click="openFaq = openFaq === 5 ? null : 5" class="w-full px-6 py-4 text-left flex items-center justify-between hover:bg-gray-800 transition-colors">
+                            <span class="font-semibold text-lg">Como funciona o sistema de ranks?</span>
+                            <svg class="w-5 h-5 transform transition-transform" :class="openFaq === 5 ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        <div x-show="openFaq === 5" x-cloak class="px-6 py-4 text-gray-400 border-t border-gray-800">
+                            O sistema de ranks funciona através de pontos obtidos por vitórias em camps internos. Existem 9 níveis de patentes, desde Ferro até Esmeralda do Orgulho. Cada vitória concede pontos que são distribuídos automaticamente, fazendo as lines subirem de patente.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-black border-t border-gray-800 py-12">
+        <div class="container mx-auto px-6">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+                <div>
+                    <div class="flex items-center space-x-2 mb-4">
+                        <div class="w-10 h-10 bg-gradient-to-br from-red-600 to-red-800 rounded-lg flex items-center justify-center font-bold text-xl">
+                            CB
+                        </div>
+                        <span class="text-xl font-bold">Cold Blood</span>
+                    </div>
+                    <p class="text-gray-400 text-sm">
+                        Sistema completo de gerenciamento de guildas para jogadores profissionais.
+                    </p>
+                </div>
+                
+                <div>
+                    <h3 class="font-bold mb-4">Links Rápidos</h3>
+                    <ul class="space-y-2 text-gray-400 text-sm">
+                        <li><a href="/access" class="hover:text-white transition-colors">Entrar</a></li>
+                        <li><a href="#features" class="hover:text-white transition-colors">Recursos</a></li>
+                        <li><a href="#suporte" class="hover:text-white transition-colors">Suporte</a></li>
+                    </ul>
+                </div>
+                
+                <div>
+                    <h3 class="font-bold mb-4">Suporte</h3>
+                    <ul class="space-y-2 text-gray-400 text-sm">
+                        <li><a href="#duvidas" class="hover:text-white transition-colors">Dúvidas</a></li>
+                        <li><a href="#assinar" class="hover:text-white transition-colors">Assinar</a></li>
+                    </ul>
+                </div>
+                
+                <div>
+                    <h3 class="font-bold mb-4">Contato</h3>
+                    <p class="text-gray-400 text-sm">
+                        Entre em contato conosco para mais informações sobre a plataforma.
+                    </p>
+                </div>
+            </div>
+            
+            <div class="mt-8 pt-8 border-t border-gray-800 text-center text-gray-400 text-sm">
+                <p>&copy; 2025 Cold Blood System. Todos os direitos reservados.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Script para animações de scroll -->
+    <script>
+        // Animação fade-in ao scroll
+        const observerOptions = {
+            threshold: 0.1,
+            rootMargin: '0px 0px -50px 0px'
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                }
+            });
+        }, observerOptions);
+
+        document.querySelectorAll('.fade-in').forEach(el => {
+            observer.observe(el);
+        });
+
+        // Smooth scroll para links âncora
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                }
+            });
+        });
+    </script>
 </body>
 </html>
-

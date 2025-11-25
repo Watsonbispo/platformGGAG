@@ -245,14 +245,17 @@
     <!-- Ações Rápidas -->
     <div class="bg-gray-800 rounded-lg border border-gray-700 p-6">
         <h2 class="text-xl font-bold mb-4">Ações Rápidas</h2>
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
             <a href="/{{ guild.slug }}/admin/membros" class="bg-blue-600 hover:bg-blue-700 px-4 py-3 rounded-lg text-center transition-colors">
                 Gerenciar Membros
+            </a>
+            <a href="/{{ guild.slug }}/admin/lines" class="bg-purple-600 hover:bg-purple-700 px-4 py-3 rounded-lg text-center transition-colors">
+                Gerenciar Lines
             </a>
             <a href="/{{ guild.slug }}/admin/eventos" class="bg-green-600 hover:bg-green-700 px-4 py-3 rounded-lg text-center transition-colors">
                 Gerenciar Eventos
             </a>
-            <a href="/{{ guild.slug }}/admin/avisos" class="bg-purple-600 hover:bg-purple-700 px-4 py-3 rounded-lg text-center transition-colors">
+            <a href="/{{ guild.slug }}/admin/avisos" class="bg-indigo-600 hover:bg-indigo-700 px-4 py-3 rounded-lg text-center transition-colors">
                 Gerenciar Avisos
             </a>
             <a href="/{{ guild.slug }}/admin/nickname-requests" class="bg-yellow-600 hover:bg-yellow-700 px-4 py-3 rounded-lg text-center transition-colors">

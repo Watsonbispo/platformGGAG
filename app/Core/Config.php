@@ -33,6 +33,11 @@ class Config
                 'max_size' => (int)($_ENV['UPLOAD_MAX_SIZE'] ?? 5242880),
                 'path' => $_ENV['UPLOAD_PATH'] ?? 'public/uploads',
             ],
+            'websocket' => [
+                'host' => $_ENV['WEBSOCKET_HOST'] ?? '0.0.0.0',
+                'port' => (int)($_ENV['WEBSOCKET_PORT'] ?? 8080),
+                'url' => $_ENV['WEBSOCKET_URL'] ?? 'ws://localhost:8080',
+            ],
         ];
     }
 
